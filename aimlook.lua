@@ -310,8 +310,8 @@ local success, err = pcall(function()
         -- أزرار الواجهة والتبويبات
         -- =========================================================
         
-        -- [دالة التصميم المشابهة لسكربت جوست (iOS On/Off Style) بتدعم الضغط في أي مكان في المربع]
-        local function CreateToggleCard(parent, titleText, descText, onToggleCallback)
+        -- [دالة التصميم المشابهة لسكربت جوست (iOS On/Off Style) بتدعم الضغط في أي مكان في المربع وتدعم الكيبورد اختياري]
+        local function CreateToggleCard(parent, titleText, descText, onToggleCallback, keyBindCode)
             local Card = Instance.new("Frame")
             Card.Size = UDim2.new(1, 0, 0, 60)
             Card.BackgroundColor3 = elementColor
@@ -325,7 +325,7 @@ local success, err = pcall(function()
             Stroke.Parent = Card
             
             local Title = Instance.new("TextLabel")
-            Title.Size = UDim2.new(1, -70, 0, 25)
+            Title.Size = UDim2.new(1, -100, 0, 25)
             Title.Position = UDim2.new(0, 10, 0, 5)
             Title.BackgroundTransparency = 1
             Title.Text = titleText
@@ -336,7 +336,7 @@ local success, err = pcall(function()
             Title.Parent = Card
             
             local Desc = Instance.new("TextLabel")
-            Desc.Size = UDim2.new(1, -70, 0, 25)
+            Desc.Size = UDim2.new(1, -100, 0, 25)
             Desc.Position = UDim2.new(0, 10, 0, 25)
             Desc.BackgroundTransparency = 1
             Desc.Text = descText
@@ -376,6 +376,24 @@ local success, err = pcall(function()
             end
             
             ClickArea.MouseButton1Click:Connect(fireToggle)
+            
+            if keyBindCode then
+                local KeyLbl = Instance.new("TextLabel")
+                KeyLbl.Size = UDim2.new(0, 30, 0, 25)
+                KeyLbl.Position = UDim2.new(1, -95, 0.5, -12.5)
+                KeyLbl.BackgroundTransparency = 1
+                KeyLbl.Text = "[ " .. keyBindCode.Name .. " ]"
+                KeyLbl.TextColor3 = accentColor
+                KeyLbl.Font = Enum.Font.GothamBold
+                KeyLbl.TextSize = 12
+                KeyLbl.Parent = Card
+
+                table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gpe)
+                    if not gpe and input.KeyCode == keyBindCode then
+                        fireToggle()
+                    end
+                end))
+            end
             
             return Card
         end
@@ -431,7 +449,7 @@ local success, err = pcall(function()
             else
                 RestoreLeaves(false)
             end
-        end)
+        end, Enum.KeyCode.T)
 
         -- [التفعيلات الخاصة بالإضاءة والزوم بطريقة الـ iOS Style]
         CreateToggleCard(ContentFrame_Scripts, "Flashlight", "يزيد إضاءة الماب بشكل قوي لرؤية واضحة في الأماكن المظلمة.", function(state)
@@ -1560,6 +1578,14 @@ local success, err = pcall(function()
         MinimizeBtn.MouseButton1Click:Connect(function()
             ToggleHub(false)
         end)
+
+        local function AddTopBarHover(button, color)
+            button.MouseEnter:Connect(function() pcall(function() TS:Create(button, tweenInfoFast, {TextColor3 = color}):Play() end) end)
+            button.MouseLeave:Connect(function() pcall(function() TS:Create(button, tweenInfoFast, {TextColor3 = Color3.fromRGB(200, 200, 200)}):Play() end) end)
+        end
+
+        AddTopBarHover(CloseBtn, Color3.fromRGB(255, 50, 50))
+        AddTopBarHover(MinimizeBtn, Color3.fromRGB(255, 255, 255))
 
         local function MakeDraggable(dragPart, targetFrame)
             local dragging, dragInput, dragStart, startPos
