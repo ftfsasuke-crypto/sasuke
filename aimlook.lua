@@ -17,6 +17,8 @@ local success, err = pcall(function()
     local UIS = game:GetService("UserInputService")
     local TS = game:GetService("TweenService")
     local RunService = game:GetService("RunService")
+    local VirtualInputManager = game:GetService("VirtualInputManager")
+    local GuiService = game:GetService("GuiService")
     
     local function GetSafeGuiParent()
         local s, p = pcall(function()
@@ -640,6 +642,208 @@ local success, err = pcall(function()
                     Player.CameraMaxZoomDistance = OriginalMaxZoom
                 end
             end)
+        end)
+
+        -- =========================================================
+        -- [ سكربت الضغط السريع للهمر في ماب FTF (ON / OFF) ]
+        -- =========================================================
+        local HAMMER_CPS = 10
+        local HAMMER_DELAY = 1 / HAMMER_CPS
+        local autoHammerEnabled = false
+        local isHoldingHammerClick = false
+        local expectingHammerBegin = false
+        local hammerBeginId = 0
+        local hammerLoopToken = 0
+
+        local function IsMouseStillHeldForHammer()
+            local hwCheck = nil
+            if type(ismouse1pressed) == "function" then
+                local ok, res = pcall(ismouse1pressed)
+                if ok then hwCheck = res end
+            elseif type(isleftpressed) == "function" then
+                local ok, res = pcall(isleftpressed)
+                if ok then hwCheck = res end
+            end
+
+            if hwCheck == false then
+                return false
+            end
+            return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        end
+
+        local function IsMouseOverHubUI(pos)
+            if not MainFrame or not MainFrame.Visible then return false end
+            local inset = GuiService:GetGuiInset()
+            local mx = pos.X - inset.X
+            local my = pos.Y - inset.Y
+            local absPos = MainFrame.AbsolutePosition
+            local absSize = MainFrame.AbsoluteSize
+            return mx >= absPos.X and mx <= absPos.X + absSize.X
+                and my >= absPos.Y and my <= absPos.Y + absSize.Y
+        end
+
+        local function StopHoldingHammer()
+            isHoldingHammerClick = false
+            hammerLoopToken = hammerLoopToken + 1
+        end
+
+        local function TriggerHammerSwing()
+            local char = Player.Character
+            if char then
+                local hammer = char:FindFirstChild("Hammer") or char:FindFirstChildOfClass("Tool")
+                if hammer and hammer:IsA("Tool") then
+                    pcall(function()
+                        hammer:Activate()
+                    end)
+                end
+            end
+
+            local mousePos = UIS:GetMouseLocation()
+            if not IsMouseOverHubUI(mousePos) then
+                hammerBeginId = hammerBeginId + 1
+                local thisId = hammerBeginId
+                expectingHammerBegin = true
+
+                pcall(function()
+                    VirtualInputManager:SendMouseButtonEvent(mousePos.X, mousePos.Y, 0, true, game, 0)
+                end)
+
+                task.delay(0.04, function()
+                    if hammerBeginId == thisId then
+                        expectingHammerBegin = false
+                    end
+                end)
+            end
+        end
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
+            if not autoHammerEnabled or gameProcessed then return end
+            if UIS:GetFocusedTextBox() then return end
+
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if expectingHammerBegin then
+                    expectingHammerBegin = false
+                    return
+                end
+                if IsMouseOverHubUI(UIS:GetMouseLocation()) then return end
+                if isHoldingHammerClick then return end
+
+                isHoldingHammerClick = true
+                hammerLoopToken = hammerLoopToken + 1
+                local myToken = hammerLoopToken
+
+                task.spawn(function()
+                    while autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken do
+                        task.wait(HAMMER_DELAY)
+                        if not (autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken) then
+                            break
+                        end
+                        if not IsMouseStillHeldForHammer() then
+                            StopHoldingHammer()
+                            break
+                        end
+                        TriggerHammerSwing()
+                    end
+                end)
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if isHoldingHammerClick then
+                    StopHoldingHammer()
+                end
+            end
+        end))
+
+        table.insert(GlobalConnections, RunService.RenderStepped:Connect(function()
+            if isHoldingHammerClick and not IsMouseStillHeldForHammer() then
+                StopHoldingHammer()
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
+            if isHoldingHammerClick then
+                StopHoldingHammer()
+            end
+        end))
+
+        CreateToggleCard(ContentFrame_Scripts, "سكربت الهمر السريع (FTF)", "يفعّل الضغط السريع بالهمر تلقائياً عند الضغط المستمر بكليك شمال (سرعة 10).", function(state)
+            autoHammerEnabled = state
+            if not state then
+                StopHoldingHammer()
+            end
+        end)
+
+        -- =========================================================
+        -- [ سكربت الضغط السريع لزر E (ON / OFF) ]
+        -- =========================================================
+        local autoEEnabled = false
+        local isHoldingE = false
+        local ignoreSyntheticEEnd = false
+        local autoELoopToken = 0
+
+        local function StopHoldingE()
+            isHoldingE = false
+            autoELoopToken = autoELoopToken + 1
+            ignoreSyntheticEEnd = false
+        end
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input)
+            if not autoEEnabled then return end
+            if UIS:GetFocusedTextBox() then return end
+
+            if input.KeyCode == Enum.KeyCode.E then
+                if isHoldingE then return end
+                isHoldingE = true
+                autoELoopToken = autoELoopToken + 1
+                local myToken = autoELoopToken
+
+                task.spawn(function()
+                    while autoEEnabled and isHoldingE and autoELoopToken == myToken do
+                        task.wait(0.06)
+                        if not (autoEEnabled and isHoldingE and autoELoopToken == myToken) then
+                            break
+                        end
+
+                        ignoreSyntheticEEnd = true
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                        end)
+
+                        task.defer(function()
+                            RunService.RenderStepped:Wait()
+                            ignoreSyntheticEEnd = false
+                        end)
+                    end
+                end)
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.E then
+                if ignoreSyntheticEEnd then
+                    ignoreSyntheticEEnd = false
+                    return
+                end
+                if isHoldingE then
+                    StopHoldingE()
+                end
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
+            if isHoldingE then
+                StopHoldingE()
+            end
+        end))
+
+        CreateToggleCard(ContentFrame_Scripts, "سكربت الضغط السريع لزر E", "يكرر الضغط على زر E بسرعة تلقائياً طول ما إنت ضاغط عليه (مناسب لماب FTF).", function(state)
+            autoEEnabled = state
+            if not state then
+                StopHoldingE()
+            end
         end)
 
         -- =========================================================
@@ -1738,6 +1942,11 @@ local success, err = pcall(function()
         MakeDraggable(TopBar, MainFrame)
         
         _G.GhostMiniHubCleanup = function()
+            autoHammerEnabled = false
+            autoEEnabled = false
+            StopHoldingHammer()
+            StopHoldingE()
+
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
             end
