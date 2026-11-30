@@ -2,7 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- VERSION: V16 (FULL SCRIPT RESTORED + Instant Rage Mode Fix)
+-- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key, Homestead Leaves Hider [T]
+-- VERSION: V17 (MODERN PRO UI + ALL INTEGRATED TOOLS)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -17,6 +18,9 @@ local success, err = pcall(function()
     local UIS = game:GetService("UserInputService")
     local TS = game:GetService("TweenService")
     local RunService = game:GetService("RunService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local VirtualInputManager = game:GetService("VirtualInputManager")
+    local GuiService = game:GetService("GuiService")
     
     local function GetSafeGuiParent()
         local s, p = pcall(function()
@@ -40,40 +44,90 @@ local success, err = pcall(function()
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "GhostMiniHub"
         ScreenGui.ResetOnSpawn = false
+        ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         ScreenGui.Parent = CoreGui
 
-        local bgColor = Color3.fromRGB(15, 15, 15) 
-        local topBarColor = Color3.fromRGB(20, 20, 20) 
-        local sidebarColor = Color3.fromRGB(18, 18, 18) 
-        local elementColor = Color3.fromRGB(30, 30, 30)
-        local hoverColor = Color3.fromRGB(45, 45, 45)
-        local textColor = Color3.fromRGB(240, 240, 240)
-        local accentColor = Color3.fromRGB(255, 215, 0) 
+        -- ألوان الثيم العصري (Midnight Slate + Electric Cyan & Emerald)
+        local bgColor = Color3.fromRGB(13, 18, 30)
+        local topBarColor = Color3.fromRGB(9, 13, 24)
+        local sidebarColor = Color3.fromRGB(11, 16, 28)
+        local elementColor = Color3.fromRGB(21, 30, 50)
+        local hoverColor = Color3.fromRGB(29, 42, 70)
+        local borderColor = Color3.fromRGB(40, 58, 94)
+        local textColor = Color3.fromRGB(242, 246, 255)
+        local subTextColor = Color3.fromRGB(145, 162, 195)
+        local accentColor = Color3.fromRGB(0, 200, 255)
+        local goldColor = Color3.fromRGB(255, 210, 65)
+        local onColor = Color3.fromRGB(46, 204, 166)
+        local offColor = Color3.fromRGB(235, 78, 78)
 
-        local tweenInfoFast = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        local tweenInfoSmooth = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        local tweenInfoClose = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        local tweenInfoFast = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local tweenInfoSmooth = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        local tweenInfoClose = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-        -- [ الفلتر الهندسي العبقري (مبني على فكرة اللاعب) ]
+        -- ==========================================
+        -- [ نظام فلترة وإخفاء شجر Homestead المحسن بدون لاج ]
+        -- ==========================================
         local OriginalLeaves = {}
         local treeLeavesLoop = nil
+        local mapChangeConn = nil
         local HideHomesteadLeaves = false
         local WorkspaceScanned = false
+        local ScannedMapRef = nil
+        local leafScanToken = 0
+
+        local function isCharacterPart(part)
+            local p = part.Parent
+            for _ = 1, 4 do
+                if not p or p == workspace then break end
+                if p:FindFirstChildOfClass("Humanoid") then return true end
+                p = p.Parent
+            end
+            return false
+        end
+
+        local function isTouchingBarnBrick(part)
+            local ok, nearby = pcall(function()
+                local params = OverlapParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances = {part}
+                return workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.new(3, 2, 3), params)
+            end)
+            if not ok or not nearby then return false end
+
+            for _, other in ipairs(nearby) do
+                if other:IsA("BasePart") and not other:IsA("Terrain") and other.Transparency < 1 then
+                    if other.Material == Enum.Material.Brick then
+                        return true
+                    end
+                end
+            end
+            return false
+        end
 
         local function checkAndCacheLeaf(v)
-            if not v:IsA("BasePart") then return false end
-            if v.Transparency >= 1 then return false end 
-            
-            local isGreen = false
-            if (v.Color.G > v.Color.R * 0.9 and v.Color.G > v.Color.B * 0.9) then isGreen = true end
-            if v.Material == Enum.Material.Grass or v.Material == Enum.Material.Leaf then isGreen = true end
-            if string.match(v.Name:lower(), "leaf") or string.match(v.Name:lower(), "leav") then isGreen = true end
-            
-            if not isGreen then return false end
-            
+            if not v:IsA("BasePart") or v:IsA("Terrain") then return false end
+            if v.Transparency >= 1 then return false end
+            if isCharacterPart(v) then return false end
+
+            local lname = v.Name:lower()
+            if string.find(lname, "hay", 1, true) then return false end
+
+            -- فحص اللون الأخضر الحقيقي فقط (يستثني بالات القش الصفراء في البارن)
+            local c = v.Color
+            local isRealGreen = (c.G > c.R * 1.1 and c.G > c.B * 1.05)
+            local isLeafName = (string.match(lname, "leaf") or string.match(lname, "leav")) ~= nil
+
+            if not isRealGreen and not isLeafName then return false end
+
             local bottomY = v.Position.Y - (v.Size.Y / 2)
-            
+
             if bottomY > 12 then
+                -- استثناء العشب الملاصق لحائط الطوب في البراون
+                if isTouchingBarnBrick(v) then
+                    return false
+                end
+
                 if not OriginalLeaves[v] then
                     OriginalLeaves[v] = {
                         Transparency = v.Transparency,
@@ -82,39 +136,183 @@ local success, err = pcall(function()
                 end
                 return true
             end
-            
+
             return false
         end
 
+        local function GetActiveMapRoot()
+            local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
+            if currentMapVal and currentMapVal:IsA("ObjectValue") and currentMapVal.Value and currentMapVal.Value:IsDescendantOf(workspace) then
+                return currentMapVal.Value
+            end
+            return workspace
+        end
+
         local function RestoreLeaves(clearCache)
-            if treeLeavesLoop then treeLeavesLoop:Disconnect() treeLeavesLoop = nil end
+            leafScanToken = leafScanToken + 1
+            local myToken = leafScanToken
+            HideHomesteadLeaves = false
+
+            if treeLeavesLoop then
+                pcall(function() treeLeavesLoop:Disconnect() end)
+                treeLeavesLoop = nil
+            end
+            if clearCache and mapChangeConn then
+                pcall(function() mapChangeConn:Disconnect() end)
+                mapChangeConn = nil
+            end
+
+            local restoredCount = 0
             for obj, data in pairs(OriginalLeaves) do
-                pcall(function()
-                    if obj then
+                if not clearCache and (HideHomesteadLeaves or leafScanToken ~= myToken) then
+                    return
+                end
+                if obj and obj.Parent then
+                    pcall(function()
                         obj.Transparency = data.Transparency
                         if data.CanCollide ~= nil then
                             obj.CanCollide = data.CanCollide
                         end
-                    end
-                end)
+                    end)
+                else
+                    OriginalLeaves[obj] = nil
+                end
+                restoredCount = restoredCount + 1
+                if not clearCache and restoredCount % 150 == 0 then
+                    RunService.Heartbeat:Wait()
+                end
             end
-            
+
             if clearCache then
                 OriginalLeaves = {}
                 WorkspaceScanned = false
+                ScannedMapRef = nil
             end
-            HideHomesteadLeaves = false
         end
 
+        local function StartHideLeavesScan()
+            leafScanToken = leafScanToken + 1
+            local myToken = leafScanToken
+            local activeRoot = GetActiveMapRoot()
+
+            if ScannedMapRef ~= activeRoot then
+                OriginalLeaves = {}
+                WorkspaceScanned = false
+                ScannedMapRef = activeRoot
+            end
+
+            task.spawn(function()
+                if not WorkspaceScanned then
+                    local descendants = activeRoot:GetDescendants()
+                    local count = 0
+
+                    for i = 1, #descendants do
+                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
+                        local v = descendants[i]
+                        if v:IsA("BasePart") then
+                            pcall(function()
+                                if checkAndCacheLeaf(v) and HideHomesteadLeaves then
+                                    v.Transparency = 1
+                                    v.CanCollide = false
+                                end
+                            end)
+                            count = count + 1
+                            if count % 120 == 0 then
+                                RunService.Heartbeat:Wait()
+                            end
+                        elseif i % 250 == 0 then
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
+
+                    if HideHomesteadLeaves and leafScanToken == myToken then
+                        WorkspaceScanned = true
+                    end
+                else
+                    local applied = 0
+                    for obj, _ in pairs(OriginalLeaves) do
+                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
+                        if obj and obj.Parent then
+                            pcall(function()
+                                obj.Transparency = 1
+                                obj.CanCollide = false
+                            end)
+                        else
+                            OriginalLeaves[obj] = nil
+                        end
+                        applied = applied + 1
+                        if applied % 150 == 0 then
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
+                end
+            end)
+
+            if not treeLeavesLoop then
+                treeLeavesLoop = activeRoot.DescendantAdded:Connect(function(v)
+                    if not HideHomesteadLeaves then return end
+                    if v:IsA("BasePart") then
+                        task.defer(function()
+                            if not HideHomesteadLeaves or not v or not v.Parent then return end
+                            pcall(function()
+                                if HideHomesteadLeaves and checkAndCacheLeaf(v) then
+                                    v.Transparency = 1
+                                    v.CanCollide = false
+                                end
+                            end)
+                        end)
+                    end
+                end)
+            end
+
+            if not mapChangeConn then
+                local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
+                if currentMapVal and currentMapVal:IsA("ObjectValue") then
+                    mapChangeConn = currentMapVal.Changed:Connect(function()
+                        OriginalLeaves = {}
+                        WorkspaceScanned = false
+                        ScannedMapRef = nil
+                        if treeLeavesLoop then
+                            pcall(function() treeLeavesLoop:Disconnect() end)
+                            treeLeavesLoop = nil
+                        end
+                        if HideHomesteadLeaves then
+                            task.delay(0.5, function()
+                                if HideHomesteadLeaves then
+                                    StartHideLeavesScan()
+                                end
+                            end)
+                        end
+                    end)
+                end
+            end
+        end
+
+        -- ==========================================
+        -- الإطار الرئيسي للواجهة المطورة
+        -- ==========================================
         local MainFrame = Instance.new("Frame")
-        MainFrame.Size = UDim2.new(0, 750, 0, 450)
-        MainFrame.Position = UDim2.new(0.5, -375, 0.5, -225)
+        MainFrame.Size = UDim2.new(0, 740, 0, 460)
+        MainFrame.Position = UDim2.new(0.5, -370, 0.5, -230)
         MainFrame.BackgroundColor3 = bgColor
         MainFrame.BorderSizePixel = 0
         MainFrame.Active = true
         MainFrame.ClipsDescendants = true
         MainFrame.Visible = false
         MainFrame.Parent = ScreenGui
+
+        local MainGradient = Instance.new("UIGradient")
+        MainGradient.Rotation = 135
+        MainGradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 26, 44)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(13, 18, 30)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(9, 13, 23))
+        })
+        MainGradient.Parent = MainFrame
+
+        local MainUIScale = Instance.new("UIScale")
+        MainUIScale.Scale = 1
+        MainUIScale.Parent = MainFrame
 
         local HubModal = Instance.new("TextButton")
         HubModal.Size = UDim2.new(0, 0, 0, 0)
@@ -124,110 +322,259 @@ local success, err = pcall(function()
         HubModal.Parent = MainFrame
 
         local MainCorner = Instance.new("UICorner")
-        MainCorner.CornerRadius = UDim.new(0, 8)
+        MainCorner.CornerRadius = UDim.new(0, 12)
         MainCorner.Parent = MainFrame
 
         local MainStroke = Instance.new("UIStroke")
-        MainStroke.Color = Color3.fromRGB(40, 40, 40)
-        MainStroke.Thickness = 1
+        MainStroke.Color = Color3.fromRGB(36, 115, 195)
+        MainStroke.Thickness = 1.5
+        MainStroke.Transparency = 0.25
+        MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         MainStroke.Parent = MainFrame
 
+        -- البار العلوي (TopBar)
         local TopBar = Instance.new("Frame")
-        TopBar.Size = UDim2.new(1, 0, 0, 35)
+        TopBar.Size = UDim2.new(1, 0, 0, 44)
         TopBar.BackgroundColor3 = topBarColor
         TopBar.BorderSizePixel = 0
+        TopBar.ZIndex = 3
         TopBar.Parent = MainFrame
 
+        local TopBarCorner = Instance.new("UICorner")
+        TopBarCorner.CornerRadius = UDim.new(0, 12)
+        TopBarCorner.Parent = TopBar
+
+        local TopBarBottomFix = Instance.new("Frame")
+        TopBarBottomFix.Size = UDim2.new(1, 0, 0, 12)
+        TopBarBottomFix.Position = UDim2.new(0, 0, 1, -12)
+        TopBarBottomFix.BackgroundColor3 = topBarColor
+        TopBarBottomFix.BorderSizePixel = 0
+        TopBarBottomFix.ZIndex = 3
+        TopBarBottomFix.Parent = TopBar
+
         local TopBarLine = Instance.new("Frame")
-        TopBarLine.Size = UDim2.new(1, 0, 0, 1)
-        TopBarLine.Position = UDim2.new(0, 0, 1, 0)
-        TopBarLine.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+        TopBarLine.Size = UDim2.new(1, 0, 0, 2)
+        TopBarLine.Position = UDim2.new(0, 0, 1, -1)
+        TopBarLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         TopBarLine.BorderSizePixel = 0
+        TopBarLine.ZIndex = 4
         TopBarLine.Parent = TopBar
 
+        local TopLineGrad = Instance.new("UIGradient")
+        TopLineGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 210, 255)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 130, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(46, 204, 166))
+        })
+        TopLineGrad.Parent = TopBarLine
+
+        -- نقطة مضيئة بجانب العنوان
+        local TitleDot = Instance.new("Frame")
+        TitleDot.Size = UDim2.new(0, 9, 0, 9)
+        TitleDot.Position = UDim2.new(0, 16, 0.5, -4.5)
+        TitleDot.BackgroundColor3 = accentColor
+        TitleDot.BorderSizePixel = 0
+        TitleDot.ZIndex = 4
+        TitleDot.Parent = TopBar
+        Instance.new("UICorner", TitleDot).CornerRadius = UDim.new(1, 0)
+
         local Title = Instance.new("TextLabel")
-        Title.Size = UDim2.new(0, 200, 1, 0)
-        Title.Position = UDim2.new(0, 15, 0, 0)
+        Title.Size = UDim2.new(0, 210, 1, 0)
+        Title.Position = UDim2.new(0, 32, 0, 0)
         Title.BackgroundTransparency = 1
         Title.Text = "نعمل ايه مانتا ايقوني"
         Title.TextColor3 = textColor
         Title.Font = Enum.Font.GothamBold
-        Title.TextSize = 14
+        Title.TextSize = 15
         Title.TextXAlignment = Enum.TextXAlignment.Left
+        Title.ZIndex = 4
         Title.Parent = TopBar
 
+        local HubBadge = Instance.new("TextLabel")
+        HubBadge.Size = UDim2.new(0, 68, 0, 20)
+        HubBadge.Position = UDim2.new(0, 225, 0.5, -10)
+        HubBadge.BackgroundColor3 = Color3.fromRGB(24, 38, 66)
+        HubBadge.Text = "PRO HUB"
+        HubBadge.TextColor3 = goldColor
+        HubBadge.Font = Enum.Font.GothamBold
+        HubBadge.TextSize = 10
+        HubBadge.ZIndex = 4
+        HubBadge.Parent = TopBar
+        Instance.new("UICorner", HubBadge).CornerRadius = UDim.new(0, 6)
+        local HubBadgeStroke = Instance.new("UIStroke", HubBadge)
+        HubBadgeStroke.Color = Color3.fromRGB(255, 210, 65)
+        HubBadgeStroke.Transparency = 0.65
+        HubBadgeStroke.Thickness = 1
+
         local CloseBtn = Instance.new("TextButton")
-        CloseBtn.Size = UDim2.new(0, 25, 0, 25)
-        CloseBtn.Position = UDim2.new(1, -30, 0.5, -12.5)
-        CloseBtn.BackgroundTransparency = 1
+        CloseBtn.Size = UDim2.new(0, 28, 0, 26)
+        CloseBtn.Position = UDim2.new(1, -38, 0.5, -13)
+        CloseBtn.BackgroundColor3 = Color3.fromRGB(30, 38, 58)
+        CloseBtn.BackgroundTransparency = 0.5
         CloseBtn.Text = "X"
-        CloseBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        CloseBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
         CloseBtn.Font = Enum.Font.GothamBold
         CloseBtn.TextSize = 13
+        CloseBtn.AutoButtonColor = false
+        CloseBtn.ZIndex = 4
         CloseBtn.Parent = TopBar
+        Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
 
         local MinimizeBtn = Instance.new("TextButton")
-        MinimizeBtn.Size = UDim2.new(0, 25, 0, 25)
-        MinimizeBtn.Position = UDim2.new(1, -55, 0.5, -12.5)
-        MinimizeBtn.BackgroundTransparency = 1
+        MinimizeBtn.Size = UDim2.new(0, 28, 0, 26)
+        MinimizeBtn.Position = UDim2.new(1, -72, 0.5, -13)
+        MinimizeBtn.BackgroundColor3 = Color3.fromRGB(30, 38, 58)
+        MinimizeBtn.BackgroundTransparency = 0.5
         MinimizeBtn.Text = "—"
-        MinimizeBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        MinimizeBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
         MinimizeBtn.Font = Enum.Font.GothamBold
         MinimizeBtn.TextSize = 13
+        MinimizeBtn.AutoButtonColor = false
+        MinimizeBtn.ZIndex = 4
         MinimizeBtn.Parent = TopBar
+        Instance.new("UICorner", MinimizeBtn).CornerRadius = UDim.new(0, 6)
 
+        -- القائمة الجانبية (Sidebar)
         local Sidebar = Instance.new("Frame")
-        Sidebar.Size = UDim2.new(0, 140, 1, -35)
-        Sidebar.Position = UDim2.new(0, 0, 0, 35)
+        Sidebar.Size = UDim2.new(0, 178, 1, -44)
+        Sidebar.Position = UDim2.new(0, 0, 0, 44)
         Sidebar.BackgroundColor3 = sidebarColor
         Sidebar.BorderSizePixel = 0
+        Sidebar.ZIndex = 2
         Sidebar.Parent = MainFrame
 
         local SidebarLine = Instance.new("Frame")
-        SidebarLine.Size = UDim2.new(0, 1, 1, -35)
-        SidebarLine.Position = UDim2.new(0, 140, 0, 35)
-        SidebarLine.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+        SidebarLine.Size = UDim2.new(0, 1, 1, -44)
+        SidebarLine.Position = UDim2.new(0, 178, 0, 44)
+        SidebarLine.BackgroundColor3 = Color3.fromRGB(32, 46, 74)
         SidebarLine.BorderSizePixel = 0
+        SidebarLine.ZIndex = 3
         SidebarLine.Parent = MainFrame
+
+        local SidebarTabsContainer = Instance.new("Frame")
+        SidebarTabsContainer.Size = UDim2.new(1, 0, 1, -86)
+        SidebarTabsContainer.Position = UDim2.new(0, 0, 0, 0)
+        SidebarTabsContainer.BackgroundTransparency = 1
+        SidebarTabsContainer.ZIndex = 2
+        SidebarTabsContainer.Parent = Sidebar
 
         local SidebarLayout = Instance.new("UIListLayout")
         SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        SidebarLayout.Padding = UDim.new(0, 5)
-        SidebarLayout.Parent = Sidebar
+        SidebarLayout.Padding = UDim.new(0, 6)
+        SidebarLayout.Parent = SidebarTabsContainer
 
         local SidebarPadding = Instance.new("UIPadding")
-        SidebarPadding.PaddingTop = UDim.new(0, 8)
-        SidebarPadding.PaddingLeft = UDim.new(0, 8)
-        SidebarPadding.PaddingRight = UDim.new(0, 8)
-        SidebarPadding.Parent = Sidebar
+        SidebarPadding.PaddingTop = UDim.new(0, 12)
+        SidebarPadding.PaddingLeft = UDim.new(0, 10)
+        SidebarPadding.PaddingRight = UDim.new(0, 10)
+        SidebarPadding.Parent = SidebarTabsContainer
+
+        -- بطاقة البروفايل أسفل القائمة الجانبية
+        local ProfileCard = Instance.new("Frame")
+        ProfileCard.Size = UDim2.new(1, -20, 0, 66)
+        ProfileCard.Position = UDim2.new(0, 10, 1, -76)
+        ProfileCard.BackgroundColor3 = Color3.fromRGB(17, 25, 42)
+        ProfileCard.BorderSizePixel = 0
+        ProfileCard.ZIndex = 3
+        ProfileCard.Parent = Sidebar
+        Instance.new("UICorner", ProfileCard).CornerRadius = UDim.new(0, 8)
+        local ProfileStroke = Instance.new("UIStroke", ProfileCard)
+        ProfileStroke.Color = Color3.fromRGB(36, 52, 86)
+        ProfileStroke.Thickness = 1
+
+        local AvatarImg = Instance.new("ImageLabel")
+        AvatarImg.Size = UDim2.new(0, 34, 0, 34)
+        AvatarImg.Position = UDim2.new(0, 8, 0, 8)
+        AvatarImg.BackgroundColor3 = Color3.fromRGB(24, 35, 58)
+        AvatarImg.ZIndex = 4
+        AvatarImg.Parent = ProfileCard
+        Instance.new("UICorner", AvatarImg).CornerRadius = UDim.new(1, 0)
+        local AvatarStroke = Instance.new("UIStroke", AvatarImg)
+        AvatarStroke.Color = accentColor
+        AvatarStroke.Thickness = 1.2
+
+        task.spawn(function()
+            local ok, thumb = pcall(function()
+                return game.Players:GetUserThumbnailAsync(Player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+            end)
+            if ok and thumb and AvatarImg and AvatarImg.Parent then
+                AvatarImg.Image = thumb
+            end
+        end)
+
+        local ProfileName = Instance.new("TextLabel")
+        ProfileName.Size = UDim2.new(1, -52, 0, 18)
+        ProfileName.Position = UDim2.new(0, 48, 0, 9)
+        ProfileName.BackgroundTransparency = 1
+        ProfileName.Text = Player.DisplayName
+        ProfileName.TextColor3 = textColor
+        ProfileName.Font = Enum.Font.GothamBold
+        ProfileName.TextSize = 11
+        ProfileName.TextXAlignment = Enum.TextXAlignment.Left
+        ProfileName.TextTruncate = Enum.TextTruncate.AtEnd
+        ProfileName.ZIndex = 4
+        ProfileName.Parent = ProfileCard
+
+        local ProfileHint = Instance.new("TextLabel")
+        ProfileHint.Size = UDim2.new(1, -52, 0, 14)
+        ProfileHint.Position = UDim2.new(0, 48, 0, 27)
+        ProfileHint.BackgroundTransparency = 1
+        ProfileHint.Text = "متصل الآن"
+        ProfileHint.TextColor3 = onColor
+        ProfileHint.Font = Enum.Font.GothamSemibold
+        ProfileHint.TextSize = 9
+        ProfileHint.TextXAlignment = Enum.TextXAlignment.Left
+        ProfileHint.ZIndex = 4
+        ProfileHint.Parent = ProfileCard
+
+        local KeyHintLbl = Instance.new("TextLabel")
+        KeyHintLbl.Size = UDim2.new(1, -12, 0, 16)
+        KeyHintLbl.Position = UDim2.new(0, 6, 1, -20)
+        KeyHintLbl.BackgroundTransparency = 1
+        KeyHintLbl.Text = "RightShift لإخفاء/إظهار"
+        KeyHintLbl.TextColor3 = subTextColor
+        KeyHintLbl.Font = Enum.Font.Gotham
+        KeyHintLbl.TextSize = 9
+        KeyHintLbl.TextXAlignment = Enum.TextXAlignment.Center
+        KeyHintLbl.ZIndex = 4
+        KeyHintLbl.Parent = ProfileCard
 
         local function CreateCategoryButton(name, order, isActive)
             local Btn = Instance.new("TextButton")
-            Btn.Size = UDim2.new(1, 0, 0, 35)
+            Btn.Size = UDim2.new(1, 0, 0, 38)
             Btn.BackgroundColor3 = elementColor
             Btn.BackgroundTransparency = isActive and 0 or 1
             Btn.Text = name
-            Btn.TextColor3 = isActive and textColor or Color3.fromRGB(150, 150, 150)
-            Btn.Font = Enum.Font.GothamSemibold
-            Btn.TextSize = 13
+            Btn.TextColor3 = isActive and textColor or subTextColor
+            Btn.Font = Enum.Font.GothamBold
+            Btn.TextSize = 12
             Btn.LayoutOrder = order
             Btn.AutoButtonColor = false
-            Btn.Parent = Sidebar
+            Btn.ZIndex = 3
+            Btn.Parent = SidebarTabsContainer
 
             local Corner = Instance.new("UICorner")
-            Corner.CornerRadius = UDim.new(0, 6)
+            Corner.CornerRadius = UDim.new(0, 8)
             Corner.Parent = Btn
 
+            local BtnStroke = Instance.new("UIStroke")
+            BtnStroke.Color = isActive and Color3.fromRGB(0, 175, 240) or borderColor
+            BtnStroke.Transparency = isActive and 0.45 or 1
+            BtnStroke.Thickness = 1
+            BtnStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            BtnStroke.Parent = Btn
+
             local Accent = Instance.new("Frame")
-            Accent.Size = isActive and UDim2.new(0, 3, 0.6, 0) or UDim2.new(0, 0, 0.6, 0)
-            Accent.Position = UDim2.new(0, 0, 0.2, 0)
+            Accent.Size = isActive and UDim2.new(0, 3, 0.58, 0) or UDim2.new(0, 0, 0.58, 0)
+            Accent.Position = UDim2.new(0, 0, 0.21, 0)
             Accent.BackgroundColor3 = accentColor
             Accent.BorderSizePixel = 0
             Accent.Visible = isActive
+            Accent.ZIndex = 4
             Accent.Parent = Btn
 
             local AccentCorner = Instance.new("UICorner")
-            Corner.CornerRadius = UDim.new(1, 0)
+            AccentCorner.CornerRadius = UDim.new(1, 0)
             AccentCorner.Parent = Accent
 
             return Btn, Accent
@@ -237,65 +584,188 @@ local success, err = pcall(function()
 
         local function CreateContentFrame(isVisible)
             local Frame = Instance.new("ScrollingFrame")
-            Frame.Size = UDim2.new(1, -145, 1, -35)
-            Frame.Position = UDim2.new(0, 145, 0, 35)
+            Frame.Size = UDim2.new(1, -184, 1, -48)
+            Frame.Position = UDim2.new(0, 182, 0, 46)
             Frame.BackgroundTransparency = 1
             Frame.BorderSizePixel = 0
-            Frame.ScrollBarThickness = 3
-            Frame.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 80)
+            Frame.ScrollBarThickness = 4
+            Frame.ScrollBarImageColor3 = Color3.fromRGB(0, 170, 235)
+            Frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            Frame.CanvasSize = UDim2.new(0, 0, 0, 0)
             Frame.Visible = isVisible
+            Frame.ZIndex = 2
             Frame.Parent = MainFrame
 
             local Layout = Instance.new("UIListLayout")
             Layout.SortOrder = Enum.SortOrder.LayoutOrder
-            Layout.Padding = UDim.new(0, 8)
+            Layout.Padding = UDim.new(0, 9)
             Layout.Parent = Frame
 
             local Padding = Instance.new("UIPadding")
-            Padding.PaddingTop = UDim.new(0, 10)
-            Padding.PaddingLeft = UDim.new(0, 10)
-            Padding.PaddingRight = UDim.new(0, 10)
+            Padding.PaddingTop = UDim.new(0, 12)
+            Padding.PaddingLeft = UDim.new(0, 12)
+            Padding.PaddingRight = UDim.new(0, 14)
+            Padding.PaddingBottom = UDim.new(0, 16)
             Padding.Parent = Frame
+
+            Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+                Frame.CanvasSize = UDim2.new(0, 0, 0, Layout.AbsoluteContentSize.Y + 28)
+            end)
 
             return Frame, Layout
         end
 
         local ContentFrame_Hattab, Layout_Hattab = CreateContentFrame(true)
 
-        local function CreateToggleButton(parent, text, callback)
+        local function CreateSectionHeader(parent, text)
+            local Holder = Instance.new("Frame")
+            Holder.Size = UDim2.new(1, 0, 0, 22)
+            Holder.BackgroundTransparency = 1
+            Holder.Parent = parent
+
+            local Lbl = Instance.new("TextLabel")
+            Lbl.Size = UDim2.new(1, -4, 1, 0)
+            Lbl.Position = UDim2.new(0, 0, 0, 0)
+            Lbl.BackgroundTransparency = 1
+            Lbl.Text = text
+            Lbl.TextColor3 = accentColor
+            Lbl.Font = Enum.Font.GothamBold
+            Lbl.TextSize = 12
+            Lbl.TextXAlignment = Enum.TextXAlignment.Right
+            Lbl.Parent = Holder
+
+            local Line = Instance.new("Frame")
+            Line.Size = UDim2.new(1, 0, 0, 1)
+            Line.Position = UDim2.new(0, 0, 1, -1)
+            Line.BackgroundColor3 = Color3.fromRGB(35, 50, 82)
+            Line.BorderSizePixel = 0
+            Line.Parent = Holder
+
+            return Holder
+        end
+
+        local function CreateToggleButton(parent, text, callback, keyHint)
             local Btn = Instance.new("TextButton")
-            Btn.Size = UDim2.new(1, 0, 0, 40) 
+            Btn.Size = UDim2.new(1, 0, 0, 48)
             Btn.BackgroundColor3 = elementColor
-            Btn.Text = text .. " : OFF"
-            Btn.TextColor3 = Color3.fromRGB(255, 80, 80)
-            Btn.Font = Enum.Font.GothamSemibold
-            Btn.TextSize = 13
+            Btn.Text = ""
             Btn.AutoButtonColor = false
             Btn.Parent = parent
 
             local Corner = Instance.new("UICorner")
-            Corner.CornerRadius = UDim.new(0, 6)
+            Corner.CornerRadius = UDim.new(0, 9)
             Corner.Parent = Btn
 
             local Stroke = Instance.new("UIStroke")
-            Stroke.Color = Color3.fromRGB(50, 50, 50)
-            Stroke.Thickness = 1
+            Stroke.Color = borderColor
+            Stroke.Thickness = 1.2
             Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             Stroke.Parent = Btn
-            
+
+            local TitleLbl = Instance.new("TextLabel")
+            TitleLbl.Size = UDim2.new(1, -135, 1, 0)
+            TitleLbl.Position = UDim2.new(0, 120, 0, 0)
+            TitleLbl.BackgroundTransparency = 1
+            TitleLbl.Text = text
+            TitleLbl.TextColor3 = textColor
+            TitleLbl.Font = Enum.Font.GothamBold
+            TitleLbl.TextSize = 13
+            TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+            TitleLbl.Parent = Btn
+
+            if keyHint then
+                local KeyPill = Instance.new("TextLabel")
+                KeyPill.Size = UDim2.new(0, 34, 0, 22)
+                KeyPill.Position = UDim2.new(0, 108, 0.5, -11)
+                KeyPill.BackgroundColor3 = Color3.fromRGB(26, 36, 60)
+                KeyPill.Text = "[" .. keyHint .. "]"
+                KeyPill.TextColor3 = goldColor
+                KeyPill.Font = Enum.Font.GothamBold
+                KeyPill.TextSize = 11
+                KeyPill.Parent = Btn
+                Instance.new("UICorner", KeyPill).CornerRadius = UDim.new(0, 5)
+                local KStroke = Instance.new("UIStroke", KeyPill)
+                KStroke.Color = Color3.fromRGB(255, 210, 65)
+                KStroke.Transparency = 0.6
+                KStroke.Thickness = 1
+
+                TitleLbl.Size = UDim2.new(1, -162, 1, 0)
+                TitleLbl.Position = UDim2.new(0, 148, 0, 0)
+            end
+
+            -- سويتش حديث ON / OFF
+            local SwitchTrack = Instance.new("Frame")
+            SwitchTrack.Size = UDim2.new(0, 44, 0, 22)
+            SwitchTrack.Position = UDim2.new(0, 14, 0.5, -11)
+            SwitchTrack.BackgroundColor3 = Color3.fromRGB(36, 44, 66)
+            SwitchTrack.BorderSizePixel = 0
+            SwitchTrack.Parent = Btn
+            Instance.new("UICorner", SwitchTrack).CornerRadius = UDim.new(1, 0)
+
+            local SwitchStroke = Instance.new("UIStroke")
+            SwitchStroke.Color = Color3.fromRGB(60, 75, 110)
+            SwitchStroke.Thickness = 1
+            SwitchStroke.Parent = SwitchTrack
+
+            local SwitchKnob = Instance.new("Frame")
+            SwitchKnob.Size = UDim2.new(0, 16, 0, 16)
+            SwitchKnob.Position = UDim2.new(0, 3, 0.5, -8)
+            SwitchKnob.BackgroundColor3 = Color3.fromRGB(205, 215, 230)
+            SwitchKnob.BorderSizePixel = 0
+            SwitchKnob.Parent = SwitchTrack
+            Instance.new("UICorner", SwitchKnob).CornerRadius = UDim.new(1, 0)
+
+            local StatusLbl = Instance.new("TextLabel")
+            StatusLbl.Size = UDim2.new(0, 38, 0, 22)
+            StatusLbl.Position = UDim2.new(0, 64, 0.5, -11)
+            StatusLbl.BackgroundColor3 = Color3.fromRGB(52, 26, 34)
+            StatusLbl.Text = "OFF"
+            StatusLbl.TextColor3 = offColor
+            StatusLbl.Font = Enum.Font.GothamBold
+            StatusLbl.TextSize = 11
+            StatusLbl.Parent = Btn
+            Instance.new("UICorner", StatusLbl).CornerRadius = UDim.new(0, 5)
+
             local state = false
-            Btn.MouseButton1Click:Connect(function()
-                state = not state
-                if state then
-                    Btn.Text = text .. " : ON"
-                    Btn.TextColor3 = Color3.fromRGB(80, 255, 80)
-                else
-                    Btn.Text = text .. " : OFF"
-                    Btn.TextColor3 = Color3.fromRGB(255, 80, 80)
+
+            Btn.MouseEnter:Connect(function()
+                TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = hoverColor}):Play()
+                if not state then
+                    TS:Create(Stroke, tweenInfoFast, {Color = Color3.fromRGB(65, 95, 145)}):Play()
                 end
-                callback(state)
             end)
-            return Btn
+            Btn.MouseLeave:Connect(function()
+                TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = elementColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = state and onColor or borderColor}):Play()
+            end)
+
+            local function SetState(newState, skipCallback)
+                state = newState and true or false
+                if state then
+                    StatusLbl.Text = "ON"
+                    TS:Create(StatusLbl, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(20, 62, 52), TextColor3 = onColor}):Play()
+                    TS:Create(SwitchTrack, tweenInfoFast, {BackgroundColor3 = onColor}):Play()
+                    TS:Create(SwitchStroke, tweenInfoFast, {Color = onColor}):Play()
+                    TS:Create(SwitchKnob, tweenInfoFast, {Position = UDim2.new(1, -19, 0.5, -8), BackgroundColor3 = Color3.fromRGB(255, 255, 255)}):Play()
+                    TS:Create(Stroke, tweenInfoFast, {Color = onColor}):Play()
+                else
+                    StatusLbl.Text = "OFF"
+                    TS:Create(StatusLbl, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(52, 26, 34), TextColor3 = offColor}):Play()
+                    TS:Create(SwitchTrack, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(36, 44, 66)}):Play()
+                    TS:Create(SwitchStroke, tweenInfoFast, {Color = Color3.fromRGB(60, 75, 110)}):Play()
+                    TS:Create(SwitchKnob, tweenInfoFast, {Position = UDim2.new(0, 3, 0.5, -8), BackgroundColor3 = Color3.fromRGB(205, 215, 230)}):Play()
+                    TS:Create(Stroke, tweenInfoFast, {Color = borderColor}):Play()
+                end
+                if not skipCallback then
+                    callback(state)
+                end
+            end
+
+            Btn.MouseButton1Click:Connect(function()
+                SetState(not state, false)
+            end)
+
+            return Btn, SetState
         end
 
         -- =========================================================
@@ -2870,35 +3340,62 @@ local success, err = pcall(function()
 
         local function CreateScriptButton(parent, text, scriptUrl)
             local Btn = Instance.new("TextButton")
-            Btn.Size = UDim2.new(1, 0, 0, 40) 
+            Btn.Size = UDim2.new(1, 0, 0, 46)
             Btn.BackgroundColor3 = elementColor
-            Btn.Text = text
-            Btn.TextColor3 = textColor
-            Btn.Font = Enum.Font.GothamSemibold
-            Btn.TextSize = 13
+            Btn.Text = ""
             Btn.AutoButtonColor = false
             Btn.Parent = parent
 
             local Corner = Instance.new("UICorner")
-            Corner.CornerRadius = UDim.new(0, 6)
+            Corner.CornerRadius = UDim.new(0, 9)
             Corner.Parent = Btn
 
             local Stroke = Instance.new("UIStroke")
-            Stroke.Color = Color3.fromRGB(50, 50, 50)
-            Stroke.Thickness = 1
+            Stroke.Color = borderColor
+            Stroke.Thickness = 1.2
             Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             Stroke.Parent = Btn
 
+            local TitleLbl = Instance.new("TextLabel")
+            TitleLbl.Size = UDim2.new(1, -110, 1, 0)
+            TitleLbl.Position = UDim2.new(0, 96, 0, 0)
+            TitleLbl.BackgroundTransparency = 1
+            TitleLbl.Text = text
+            TitleLbl.TextColor3 = textColor
+            TitleLbl.Font = Enum.Font.GothamBold
+            TitleLbl.TextSize = 13
+            TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+            TitleLbl.Parent = Btn
+
+            local RunPill = Instance.new("TextLabel")
+            RunPill.Size = UDim2.new(0, 74, 0, 26)
+            RunPill.Position = UDim2.new(0, 14, 0.5, -13)
+            RunPill.BackgroundColor3 = Color3.fromRGB(16, 46, 78)
+            RunPill.Text = "تشغيل ◀"
+            RunPill.TextColor3 = accentColor
+            RunPill.Font = Enum.Font.GothamBold
+            RunPill.TextSize = 11
+            RunPill.Parent = Btn
+            Instance.new("UICorner", RunPill).CornerRadius = UDim.new(0, 6)
+            local PillStroke = Instance.new("UIStroke", RunPill)
+            PillStroke.Color = accentColor
+            PillStroke.Transparency = 0.55
+            PillStroke.Thickness = 1
+
             Btn.MouseEnter:Connect(function()
                 TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = hoverColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = accentColor}):Play()
+                TS:Create(RunPill, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(0, 155, 220), TextColor3 = Color3.fromRGB(10, 15, 25)}):Play()
             end)
             Btn.MouseLeave:Connect(function()
                 TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = elementColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = borderColor}):Play()
+                TS:Create(RunPill, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(16, 46, 78), TextColor3 = accentColor}):Play()
             end)
 
             Btn.MouseButton1Click:Connect(function()
-                local pulse = TS:Create(Btn, TweenInfo.new(0.1, Enum.EasingStyle.Linear), {Size = UDim2.new(0.98, 0, 0, 38)})
-                local pulseBack = TS:Create(Btn, TweenInfo.new(0.1, Enum.EasingStyle.Linear), {Size = UDim2.new(1, 0, 0, 40)})
+                local pulse = TS:Create(Btn, TweenInfo.new(0.08, Enum.EasingStyle.Linear), {Size = UDim2.new(0.985, 0, 0, 44)})
+                local pulseBack = TS:Create(Btn, TweenInfo.new(0.08, Enum.EasingStyle.Linear), {Size = UDim2.new(1, 0, 0, 46)})
                 pulse:Play()
                 pulse.Completed:Wait()
                 pulseBack:Play()
@@ -2908,12 +3405,12 @@ local success, err = pcall(function()
                 elseif scriptUrl == "HATTAB_FTF" then
                     LaunchFTFScript()
                 else
-                    local originalText = Btn.Text
-                    Btn.Text = "جاري التحميل..."
-                    Btn.TextColor3 = accentColor
+                    local originalText = TitleLbl.Text
+                    TitleLbl.Text = "جاري التحميل..."
+                    TitleLbl.TextColor3 = goldColor
                     
                     task.spawn(function()
-                        local success, err = pcall(function()
+                        local okRun, _ = pcall(function()
                             if scriptUrl:match("^https?://") then
                                 loadstring(game:HttpGet(scriptUrl))()
                             else
@@ -2921,27 +3418,32 @@ local success, err = pcall(function()
                             end
                         end)
                         
-                        if success then
-                            Btn.Text = "تم التشغيل بنجاح!"
-                            Btn.TextColor3 = Color3.fromRGB(46, 204, 166)
+                        if okRun then
+                            TitleLbl.Text = "تم التشغيل بنجاح!"
+                            TitleLbl.TextColor3 = onColor
                         else
-                            Btn.Text = "فشل! (الإكسكيوتر لا يدعمه)"
-                            Btn.TextColor3 = Color3.fromRGB(255, 50, 50) 
+                            TitleLbl.Text = "فشل! (الإكسكيوتر لا يدعمه)"
+                            TitleLbl.TextColor3 = offColor
                         end
                         task.wait(2.5) 
-                        Btn.Text = originalText
-                        Btn.TextColor3 = textColor
+                        TitleLbl.Text = originalText
+                        TitleLbl.TextColor3 = textColor
                     end)
                 end
             end)
             return Btn
         end
 
-        -- أزرار قسم سكربتات حطاب الايقوني
+        -- =========================================================
+        -- أزرار وخيارات قسم سكربتات حطاب الايقوني
+        -- =========================================================
+        CreateSectionHeader(ContentFrame_Hattab, "السكربتات الأساسية")
         CreateScriptButton(ContentFrame_Hattab, "سكربت الايمبوت", "BUILTIN_AIMBOT")
         CreateScriptButton(ContentFrame_Hattab, "سكربت ftf", "HATTAB_FTF")
 
-        -- خيار سكربت الزوم الفوري (ON / OFF)
+        CreateSectionHeader(ContentFrame_Hattab, "الخيارات والأدوات السريعة (ON / OFF)")
+
+        -- [1. سكربت الزوم الفوري (ON / OFF)]
         local instantZoomEnabled = false
         local isSnappingZoom = false
 
@@ -2982,6 +3484,222 @@ local success, err = pcall(function()
             instantZoomEnabled = state
         end)
 
+        -- [2. سكربت الضغط السريع للهمر في ماب FTF (ON / OFF) - سرعة ثابتة 10 بدون تعليق]
+        local HAMMER_CPS = 10
+        local HAMMER_DELAY = 1 / HAMMER_CPS
+        local autoHammerEnabled = false
+        local isHoldingHammerClick = false
+        local expectingHammerBegin = false
+        local hammerBeginId = 0
+        local hammerLoopToken = 0
+
+        local function IsMouseStillHeldForHammer()
+            local hwCheck = nil
+            if type(ismouse1pressed) == "function" then
+                local ok, res = pcall(ismouse1pressed)
+                if ok then hwCheck = res end
+            elseif type(isleftpressed) == "function" then
+                local ok, res = pcall(isleftpressed)
+                if ok then hwCheck = res end
+            end
+
+            if hwCheck == false then
+                return false
+            end
+            return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        end
+
+        local function IsMouseOverHubUI(pos)
+            if not MainFrame or not MainFrame.Visible then return false end
+            local inset = GuiService:GetGuiInset()
+            local mx = pos.X - inset.X
+            local my = pos.Y - inset.Y
+            local absPos = MainFrame.AbsolutePosition
+            local absSize = MainFrame.AbsoluteSize
+            return mx >= absPos.X and mx <= absPos.X + absSize.X
+                and my >= absPos.Y and my <= absPos.Y + absSize.Y
+        end
+
+        local function StopHoldingHammer()
+            isHoldingHammerClick = false
+            hammerLoopToken = hammerLoopToken + 1
+        end
+
+        local function TriggerHammerSwing()
+            local char = Player.Character
+            if char then
+                local hammer = char:FindFirstChild("Hammer") or char:FindFirstChildOfClass("Tool")
+                if hammer and hammer:IsA("Tool") then
+                    pcall(function()
+                        hammer:Activate()
+                    end)
+                end
+            end
+
+            local mousePos = UIS:GetMouseLocation()
+            if not IsMouseOverHubUI(mousePos) then
+                hammerBeginId = hammerBeginId + 1
+                local thisId = hammerBeginId
+                expectingHammerBegin = true
+
+                pcall(function()
+                    VirtualInputManager:SendMouseButtonEvent(mousePos.X, mousePos.Y, 0, true, game, 0)
+                end)
+
+                task.delay(0.04, function()
+                    if hammerBeginId == thisId then
+                        expectingHammerBegin = false
+                    end
+                end)
+            end
+        end
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
+            if not autoHammerEnabled or gameProcessed then return end
+            if UIS:GetFocusedTextBox() then return end
+
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if expectingHammerBegin then
+                    expectingHammerBegin = false
+                    return
+                end
+                if IsMouseOverHubUI(UIS:GetMouseLocation()) then return end
+                if isHoldingHammerClick then return end
+
+                isHoldingHammerClick = true
+                hammerLoopToken = hammerLoopToken + 1
+                local myToken = hammerLoopToken
+
+                task.spawn(function()
+                    while autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken do
+                        task.wait(HAMMER_DELAY)
+                        if not (autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken) then
+                            break
+                        end
+                        if not IsMouseStillHeldForHammer() then
+                            StopHoldingHammer()
+                            break
+                        end
+                        TriggerHammerSwing()
+                    end
+                end)
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if isHoldingHammerClick then
+                    StopHoldingHammer()
+                end
+            end
+        end))
+
+        table.insert(GlobalConnections, RunService.RenderStepped:Connect(function()
+            if isHoldingHammerClick and not IsMouseStillHeldForHammer() then
+                StopHoldingHammer()
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
+            if isHoldingHammerClick then
+                StopHoldingHammer()
+            end
+        end))
+
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الهمر السريع (FTF)", function(state)
+            autoHammerEnabled = state
+            if not state then
+                StopHoldingHammer()
+            end
+        end)
+
+        -- [3. سكربت الضغط السريع لزر E (ON / OFF)]
+        local autoEEnabled = false
+        local isHoldingE = false
+        local ignoreSyntheticEEnd = false
+        local autoELoopToken = 0
+
+        local function StopHoldingE()
+            isHoldingE = false
+            autoELoopToken = autoELoopToken + 1
+            ignoreSyntheticEEnd = false
+        end
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input)
+            if not autoEEnabled then return end
+            if UIS:GetFocusedTextBox() then return end
+
+            if input.KeyCode == Enum.KeyCode.E then
+                if isHoldingE then return end
+                isHoldingE = true
+                autoELoopToken = autoELoopToken + 1
+                local myToken = autoELoopToken
+
+                task.spawn(function()
+                    while autoEEnabled and isHoldingE and autoELoopToken == myToken do
+                        task.wait(0.06)
+                        if not (autoEEnabled and isHoldingE and autoELoopToken == myToken) then
+                            break
+                        end
+
+                        ignoreSyntheticEEnd = true
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                        end)
+
+                        task.defer(function()
+                            RunService.RenderStepped:Wait()
+                            ignoreSyntheticEEnd = false
+                        end)
+                    end
+                end)
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.E then
+                if ignoreSyntheticEEnd then
+                    ignoreSyntheticEEnd = false
+                    return
+                end
+                if isHoldingE then
+                    StopHoldingE()
+                end
+            end
+        end))
+
+        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
+            if isHoldingE then
+                StopHoldingE()
+            end
+        end))
+
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الضغط السريع لزر E", function(state)
+            autoEEnabled = state
+            if not state then
+                StopHoldingE()
+            end
+        end)
+
+        -- [4. سكربت إخفاء شجر Homestead (ON / OFF + اختصار زر T كما هو)]
+        local _, SetLeavesToggleVisual = CreateToggleButton(ContentFrame_Hattab, "إخفاء شجر Homestead", function(state)
+            HideHomesteadLeaves = state
+            if state then
+                StartHideLeavesScan()
+            else
+                task.spawn(function()
+                    RestoreLeaves(false)
+                end)
+            end
+        end, "T")
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gpe)
+            if not gpe and input.KeyCode == Enum.KeyCode.T then
+                SetLeavesToggleVisual(not HideHomesteadLeaves, false)
+            end
+        end))
+
         -- =========================================================
         -- نظام التحكم في الماوس وظهور الواجهة
         -- =========================================================
@@ -2989,12 +3707,21 @@ local success, err = pcall(function()
         
         local function ToggleHub(state)
             isHubOpen = state
-            MainFrame.Visible = state
             if state then
+                MainUIScale.Scale = 0.94
+                MainFrame.Visible = true
+                TS:Create(MainUIScale, tweenInfoSmooth, {Scale = 1}):Play()
                 pcall(function()
                     UIS.MouseIconEnabled = true
                     UIS.MouseBehavior = Enum.MouseBehavior.Default
                 end)
+            else
+                local closeTween = TS:Create(MainUIScale, tweenInfoClose, {Scale = 0.94})
+                closeTween:Play()
+                closeTween.Completed:Wait()
+                if not isHubOpen then
+                    MainFrame.Visible = false
+                end
             end
         end
 
@@ -3012,18 +3739,18 @@ local success, err = pcall(function()
         local function SwitchTab(activeTab)
             for _, tab in ipairs(tabs) do
                 tab.btn.BackgroundTransparency = 1
-                tab.btn.TextColor3 = Color3.fromRGB(150, 150, 150)
+                tab.btn.TextColor3 = subTextColor
                 tab.accent.Visible = false
                 tab.content.Visible = false
             end
             
             TS:Create(activeTab.btn, tweenInfoFast, {BackgroundTransparency = 0, TextColor3 = textColor}):Play()
             activeTab.accent.Visible = true
-            activeTab.accent.Size = UDim2.new(0, 0, 0.6, 0)
-            TS:Create(activeTab.accent, tweenInfoFast, {Size = UDim2.new(0, 3, 0.6, 0)}):Play()
+            activeTab.accent.Size = UDim2.new(0, 0, 0.58, 0)
+            TS:Create(activeTab.accent, tweenInfoFast, {Size = UDim2.new(0, 3, 0.58, 0)}):Play()
             activeTab.content.Visible = true
             
-            activeTab.content.CanvasSize = UDim2.new(0, 0, 0, activeTab.layout.AbsoluteContentSize.Y + 20)
+            activeTab.content.CanvasSize = UDim2.new(0, 0, 0, activeTab.layout.AbsoluteContentSize.Y + 28)
         end
 
         CategoryBtn_Hattab.MouseButton1Click:Connect(function() SwitchTab(tabs[1]) end) 
@@ -3038,13 +3765,17 @@ local success, err = pcall(function()
             ToggleHub(false)
         end)
 
-        local function AddTopBarHover(button, color)
-            button.MouseEnter:Connect(function() TS:Create(button, tweenInfoFast, {TextColor3 = color}):Play() end)
-            button.MouseLeave:Connect(function() TS:Create(button, tweenInfoFast, {TextColor3 = Color3.fromRGB(200, 200, 200)}):Play() end)
+        local function AddTopBarHover(button, textHoverColor, bgHoverColor)
+            button.MouseEnter:Connect(function()
+                TS:Create(button, tweenInfoFast, {TextColor3 = textHoverColor, BackgroundColor3 = bgHoverColor, BackgroundTransparency = 0.1}):Play()
+            end)
+            button.MouseLeave:Connect(function()
+                TS:Create(button, tweenInfoFast, {TextColor3 = Color3.fromRGB(220, 225, 235), BackgroundColor3 = Color3.fromRGB(30, 38, 58), BackgroundTransparency = 0.5}):Play()
+            end)
         end
 
-        AddTopBarHover(CloseBtn, Color3.fromRGB(255, 50, 50))
-        AddTopBarHover(MinimizeBtn, Color3.fromRGB(255, 255, 255))
+        AddTopBarHover(CloseBtn, Color3.fromRGB(255, 255, 255), Color3.fromRGB(215, 55, 65))
+        AddTopBarHover(MinimizeBtn, Color3.fromRGB(255, 255, 255), Color3.fromRGB(50, 72, 112))
 
         local function MakeDraggable(dragPart, targetFrame)
             local dragging, dragInput, dragStart, startPos
@@ -3057,16 +3788,22 @@ local success, err = pcall(function()
                 end
             end)
             dragPart.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end end)
-            UIS.InputChanged:Connect(function(input)
+            table.insert(GlobalConnections, UIS.InputChanged:Connect(function(input)
                 if input == dragInput and dragging then
                     local delta = input.Position - dragStart
                     targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
                 end
-            end)
+            end))
         end
         MakeDraggable(TopBar, MainFrame)
         
         _G.GhostMiniHubCleanup = function()
+            instantZoomEnabled = false
+            autoHammerEnabled = false
+            autoEEnabled = false
+            StopHoldingHammer()
+            StopHoldingE()
+
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
             end
@@ -3094,5 +3831,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V16 Loaded Successfully!")
+    print("Ghost Hub V17 Loaded Successfully!")
 end
