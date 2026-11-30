@@ -2941,6 +2941,47 @@ local success, err = pcall(function()
         CreateScriptButton(ContentFrame_Hattab, "سكربت الايمبوت", "BUILTIN_AIMBOT")
         CreateScriptButton(ContentFrame_Hattab, "سكربت ftf", "HATTAB_FTF")
 
+        -- خيار سكربت الزوم الفوري (ON / OFF)
+        local instantZoomEnabled = false
+        local isSnappingZoom = false
+
+        local function SnapInstantZoom(direction)
+            if isSnappingZoom then return end
+            isSnappingZoom = true
+
+            local origMin = Player.CameraMinZoomDistance
+            local origMax = Player.CameraMaxZoomDistance
+
+            if direction > 0 then
+                Player.CameraMaxZoomDistance = origMin
+            else
+                Player.CameraMinZoomDistance = origMax
+            end
+
+            RunService.RenderStepped:Wait()
+            RunService.RenderStepped:Wait()
+
+            Player.CameraMinZoomDistance = origMin
+            Player.CameraMaxZoomDistance = origMax
+            isSnappingZoom = false
+        end
+
+        local instantZoomConn = UIS.InputChanged:Connect(function(input, gameProcessed)
+            if not instantZoomEnabled or gameProcessed then return end
+            if input.UserInputType == Enum.UserInputType.MouseWheel then
+                if input.Position.Z > 0 then
+                    task.spawn(SnapInstantZoom, 1)
+                elseif input.Position.Z < 0 then
+                    task.spawn(SnapInstantZoom, -1)
+                end
+            end
+        end)
+        table.insert(GlobalConnections, instantZoomConn)
+
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الزوم الفوري", function(state)
+            instantZoomEnabled = state
+        end)
+
         -- =========================================================
         -- نظام التحكم في الماوس وظهور الواجهة
         -- =========================================================
