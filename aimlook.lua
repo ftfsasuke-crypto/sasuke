@@ -91,26 +91,67 @@ local success, err = pcall(function()
             end
         end
 
-        -- [ الفلتر الهندسي العبقري (مبني على فكرة اللاعب) ]
+        -- [ الفلتر الهندسي العبقري (مبني على فكرة اللاعب) - استثناء عشب البراون والقش الأصفر + بدون لاج ]
         local OriginalLeaves = {}
         local treeLeavesLoop = nil
+        local mapChangeConn = nil
         local HideHomesteadLeaves = false
         local WorkspaceScanned = false
+        local ScannedMapRef = nil
+        local leafScanToken = 0
+
+        local function isCharacterPart(part)
+            local p = part.Parent
+            for _ = 1, 4 do
+                if not p or p == workspace then break end
+                if p:FindFirstChildOfClass("Humanoid") then return true end
+                p = p.Parent
+            end
+            return false
+        end
+
+        local function isTouchingBarnBrick(part)
+            local ok, nearby = pcall(function()
+                local params = OverlapParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances = {part}
+                return workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.new(3, 2, 3), params)
+            end)
+            if not ok or not nearby then return false end
+
+            for _, other in ipairs(nearby) do
+                if other:IsA("BasePart") and not other:IsA("Terrain") and other.Transparency < 1 then
+                    if other.Material == Enum.Material.Brick then
+                        return true
+                    end
+                end
+            end
+            return false
+        end
 
         local function checkAndCacheLeaf(v)
-            if not v:IsA("BasePart") then return false end
-            if v.Transparency >= 1 then return false end 
-            
-            local isGreen = false
-            if (v.Color.G > v.Color.R * 0.9 and v.Color.G > v.Color.B * 0.9) then isGreen = true end
-            if v.Material == Enum.Material.Grass or v.Material == Enum.Material.Leaf then isGreen = true end
-            if string.match(v.Name:lower(), "leaf") or string.match(v.Name:lower(), "leav") then isGreen = true end
-            
-            if not isGreen then return false end
-            
+            if not v:IsA("BasePart") or v:IsA("Terrain") then return false end
+            if v.Transparency >= 1 then return false end
+            if isCharacterPart(v) then return false end
+
+            local lname = v.Name:lower()
+            if string.find(lname, "hay", 1, true) then return false end
+
+            -- فحص اللون الأخضر الحقيقي فقط (يستثني بالات القش الصفراء في البارن حتى لو خامتها Grass)
+            local c = v.Color
+            local isRealGreen = (c.G > c.R * 1.1 and c.G > c.B * 1.05)
+            local isLeafName = (string.match(lname, "leaf") or string.match(lname, "leav")) ~= nil
+
+            if not isRealGreen and not isLeafName then return false end
+
             local bottomY = v.Position.Y - (v.Size.Y / 2)
-            
+
             if bottomY > 12 then
+                -- استثناء وحيد: لو العشب لازق في حائط الطوب بتاع البراون ما يتخفيش
+                if isTouchingBarnBrick(v) then
+                    return false
+                end
+
                 if not OriginalLeaves[v] then
                     OriginalLeaves[v] = {
                         Transparency = v.Transparency,
@@ -119,28 +160,59 @@ local success, err = pcall(function()
                 end
                 return true
             end
-            
+
             return false
         end
 
+        local function GetActiveMapRoot()
+            local rs = game:GetService("ReplicatedStorage")
+            local currentMapVal = rs:FindFirstChild("CurrentMap")
+            if currentMapVal and currentMapVal:IsA("ObjectValue") and currentMapVal.Value and currentMapVal.Value:IsDescendantOf(workspace) then
+                return currentMapVal.Value
+            end
+            return workspace
+        end
+
         local function RestoreLeaves(clearCache)
-            if treeLeavesLoop then treeLeavesLoop:Disconnect() treeLeavesLoop = nil end
+            leafScanToken = leafScanToken + 1
+            local myToken = leafScanToken
+            HideHomesteadLeaves = false
+
+            if treeLeavesLoop then
+                pcall(function() treeLeavesLoop:Disconnect() end)
+                treeLeavesLoop = nil
+            end
+            if clearCache and mapChangeConn then
+                pcall(function() mapChangeConn:Disconnect() end)
+                mapChangeConn = nil
+            end
+
+            local restoredCount = 0
             for obj, data in pairs(OriginalLeaves) do
-                pcall(function()
-                    if obj then
+                if not clearCache and (HideHomesteadLeaves or leafScanToken ~= myToken) then
+                    return
+                end
+                if obj and obj.Parent then
+                    pcall(function()
                         obj.Transparency = data.Transparency
                         if data.CanCollide ~= nil then
                             obj.CanCollide = data.CanCollide
                         end
-                    end
-                end)
+                    end)
+                else
+                    OriginalLeaves[obj] = nil
+                end
+                restoredCount = restoredCount + 1
+                if not clearCache and restoredCount % 150 == 0 then
+                    RunService.Heartbeat:Wait()
+                end
             end
-            
+
             if clearCache then
                 OriginalLeaves = {}
                 WorkspaceScanned = false
+                ScannedMapRef = nil
             end
-            HideHomesteadLeaves = false
         end
 
         local MainFrame = Instance.new("Frame")
@@ -398,56 +470,114 @@ local success, err = pcall(function()
             return Card
         end
 
-        CreateToggleCard(ContentFrame_Scripts, "إخفاء شجر Homestead", "يخفي أوراق الشجر المزعجة في الماب لزيادة الأداء والرؤية.", function(state)
-            HideHomesteadLeaves = state
-            
-            if state then
-                task.spawn(function()
-                    if not WorkspaceScanned then
-                        local count = 0
-                        for _, v in ipairs(workspace:GetDescendants()) do
-                            if v:IsA("BasePart") then
-                                pcall(function()
-                                    if checkAndCacheLeaf(v) and HideHomesteadLeaves then
-                                        v.Transparency = 1
-                                        v.CanCollide = false
-                                    end
-                                end)
-                                count = count + 1
-                                if count % 250 == 0 then task.wait() end 
-                            end
-                        end
-                        WorkspaceScanned = true
-                    else
-                        for obj, data in pairs(OriginalLeaves) do
+        local function StartHideLeavesScan()
+            leafScanToken = leafScanToken + 1
+            local myToken = leafScanToken
+            local activeRoot = GetActiveMapRoot()
+
+            if ScannedMapRef ~= activeRoot then
+                OriginalLeaves = {}
+                WorkspaceScanned = false
+                ScannedMapRef = activeRoot
+            end
+
+            task.spawn(function()
+                if not WorkspaceScanned then
+                    local descendants = activeRoot:GetDescendants()
+                    local count = 0
+
+                    for i = 1, #descendants do
+                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
+                        local v = descendants[i]
+                        if v:IsA("BasePart") then
                             pcall(function()
-                                if obj and HideHomesteadLeaves then
-                                    obj.Transparency = 1
-                                    obj.CanCollide = false
+                                if checkAndCacheLeaf(v) and HideHomesteadLeaves then
+                                    v.Transparency = 1
+                                    v.CanCollide = false
+                                end
+                            end)
+                            count = count + 1
+                            if count % 120 == 0 then
+                                RunService.Heartbeat:Wait()
+                            end
+                        elseif i % 250 == 0 then
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
+
+                    if HideHomesteadLeaves and leafScanToken == myToken then
+                        WorkspaceScanned = true
+                    end
+                else
+                    local applied = 0
+                    for obj, _ in pairs(OriginalLeaves) do
+                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
+                        if obj and obj.Parent then
+                            pcall(function()
+                                obj.Transparency = 1
+                                obj.CanCollide = false
+                            end)
+                        else
+                            OriginalLeaves[obj] = nil
+                        end
+                        applied = applied + 1
+                        if applied % 150 == 0 then
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
+                end
+            end)
+
+            if not treeLeavesLoop then
+                treeLeavesLoop = activeRoot.DescendantAdded:Connect(function(v)
+                    if not HideHomesteadLeaves then return end
+                    if v:IsA("BasePart") then
+                        task.defer(function()
+                            if not HideHomesteadLeaves or not v or not v.Parent then return end
+                            pcall(function()
+                                if HideHomesteadLeaves and checkAndCacheLeaf(v) then
+                                    v.Transparency = 1
+                                    v.CanCollide = false
+                                end
+                            end)
+                        end)
+                    end
+                end)
+            end
+
+            if not mapChangeConn then
+                local rs = game:GetService("ReplicatedStorage")
+                local currentMapVal = rs:FindFirstChild("CurrentMap")
+                if currentMapVal and currentMapVal:IsA("ObjectValue") then
+                    mapChangeConn = currentMapVal.Changed:Connect(function()
+                        OriginalLeaves = {}
+                        WorkspaceScanned = false
+                        ScannedMapRef = nil
+                        if treeLeavesLoop then
+                            pcall(function() treeLeavesLoop:Disconnect() end)
+                            treeLeavesLoop = nil
+                        end
+                        if HideHomesteadLeaves then
+                            task.delay(0.5, function()
+                                if HideHomesteadLeaves then
+                                    StartHideLeavesScan()
                                 end
                             end)
                         end
-                    end
-                end)
-
-                if not treeLeavesLoop then
-                    treeLeavesLoop = workspace.DescendantAdded:Connect(function(v)
-                        if not HideHomesteadLeaves then return end
-                        if v:IsA("BasePart") then
-                            task.defer(function()
-                                pcall(function()
-                                    if HideHomesteadLeaves and checkAndCacheLeaf(v) then
-                                        v.Transparency = 1
-                                        v.CanCollide = false
-                                    end
-                                end)
-                            end)
-                        end
                     end)
-                    table.insert(GlobalConnections, treeLeavesLoop)
                 end
+            end
+        end
+
+        CreateToggleCard(ContentFrame_Scripts, "إخفاء شجر Homestead", "يخفي أوراق الشجر المزعجة في الماب لزيادة الأداء والرؤية.", function(state)
+            HideHomesteadLeaves = state
+
+            if state then
+                StartHideLeavesScan()
             else
-                RestoreLeaves(false)
+                task.spawn(function()
+                    RestoreLeaves(false)
+                end)
             end
         end, Enum.KeyCode.T)
 
