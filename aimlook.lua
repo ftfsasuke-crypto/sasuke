@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot
--- VERSION: V18 (PRO MODERN UI + TOP SCRIPT LAUNCHERS)
+-- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 5 Motions [X]
+-- VERSION: V19 (PRO MODERN UI + ALL INTEGRATED TOOLS + HOMESTEAD MOTIONS)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -12,6 +12,10 @@ local success, err = pcall(function()
         pcall(function() _G.GhostMiniHubCleanup() end)
         task.wait(0.1)
     end
+    if _G.GhostHomesteadMergedCleanup then pcall(_G.GhostHomesteadMergedCleanup) end
+    if _G.GhostHomesteadAtticCleanup then pcall(_G.GhostHomesteadAtticCleanup) end
+    if _G.GhostHomesteadRoofCleanup then pcall(_G.GhostHomesteadRoofCleanup) end
+    if _G.GhostHomesteadMotion2Cleanup then pcall(_G.GhostHomesteadMotion2Cleanup) end
 
     local GlobalConnections = {}
     local Player = game.Players.LocalPlayer
@@ -615,7 +619,7 @@ local success, err = pcall(function()
         -- =========================================================
         local toggleCardOrder = 10
 
-        local function CreateToggleCard(parent, titleText, descText, onToggleCallback, keyBindCode)
+        local function CreateToggleCard(parent, titleText, descText, onToggleCallback, keyBindCode, extraLeftPad)
             toggleCardOrder = toggleCardOrder + 1
 
             local Card = Instance.new("Frame")
@@ -631,7 +635,7 @@ local success, err = pcall(function()
             Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             Stroke.Parent = Card
 
-            local leftPad = keyBindCode and 152 or 114
+            local leftPad = (keyBindCode and 152 or 114) + (extraLeftPad or 0)
 
             local TitleLbl = Instance.new("TextLabel")
             TitleLbl.Size = UDim2.new(1, -(leftPad + 14), 0, 22)
@@ -1478,6 +1482,986 @@ local success, err = pcall(function()
                 ScanActiveMapDoors()
             else
                 ClearAllDoorDots()
+            end
+        end)
+
+        -- =========================================================
+        -- [ نظام حركات Homestead المسجلة (5 حركات + X تشغيل/إيقاف + زر اختفاء/ظهور) ]
+        -- =========================================================
+        local MOTION_TRIGGER_KEY = Enum.KeyCode.X
+        local MOTION_SHOW_DISTANCE = 7.0
+        local MOTION_COLOR_RED = Color3.fromRGB(255, 55, 55)
+        local MOTION_COLOR_GREEN = Color3.fromRGB(45, 235, 110)
+
+        local homesteadMotionsEnabled = false
+        local hideMotionCircles = false
+        local isMotionReplaying = false
+        local motionReplayToken = 0
+        local savedMotionAutoRotate = true
+        local activeMotionStandSpot = nil
+        local activeMotionSpots = {}
+
+        local MotionDotsFolder = Instance.new("Folder")
+        MotionDotsFolder.Name = "GhostMotionDots"
+        MotionDotsFolder.Parent = ScreenGui
+
+        local function FindHomesteadCouch(root, refPos)
+        	local bestPart, bestDist = nil, math.huge
+        	for _, d in ipairs(root:GetDescendants()) do
+        		if d:IsA("BasePart") and d.Material == Enum.Material.Fabric then
+        			local s, c = d.Size, d.Color
+        			if math.abs(s.X - 1.0) <= 0.35 and math.abs(s.Y - 5.0) <= 0.6 and math.abs(s.Z - 10.0) <= 0.8 and (c.B > c.R * 1.3 and c.B > 0.35) then
+        				local dist = (d.Position - refPos).Magnitude
+        				if dist < bestDist then
+        					bestDist = dist
+        					bestPart = d
+        				end
+        			end
+        		end
+        	end
+        	return bestPart
+        end
+
+        local function FindAnchorWedge(root, refPos)
+        	local bestPart, bestDist = nil, math.huge
+        	for _, d in ipairs(root:GetDescendants()) do
+        		if d:IsA("BasePart") and (d:IsA("WedgePart") or d.Name == "Wedge") then
+        			local s = d.Size
+        			if math.abs(s.X - 1.0) <= 0.5 and math.abs(s.Y - 23.0) <= 1.5 and math.abs(s.Z - 17.0) <= 1.5 then
+        				local dist = (d.Position - refPos).Magnitude
+        				if dist < bestDist then
+        					bestDist = dist
+        					bestPart = d
+        				end
+        			end
+        		end
+        	end
+        	return bestPart
+        end
+
+        local function FindAnchorBlock3(root, refPos)
+        	local bestPart, bestDist = nil, math.huge
+        	for _, d in ipairs(root:GetDescendants()) do
+        		if d:IsA("BasePart") and not d:IsA("Terrain") then
+        			local s = d.Size
+        			if math.abs(s.X - 5.0) <= 0.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 5.0) <= 0.5 then
+        				local dist = (d.Position - refPos).Magnitude
+        				if dist < bestDist then
+        					bestDist = dist
+        					bestPart = d
+        				end
+        			end
+        		end
+        	end
+        	return bestPart
+        end
+
+        local function FindAnchorPart4(root, refPos)
+        	local bestPart, bestDist = nil, math.huge
+        	for _, d in ipairs(root:GetDescendants()) do
+        		if d:IsA("BasePart") and not d:IsA("Terrain") then
+        			local s = d.Size
+        			if math.abs(s.X - 10.0) <= 0.6 and math.abs(s.Y - 0.5) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5 then
+        				local dist = (d.Position - refPos).Magnitude
+        				if dist < bestDist then
+        					bestDist = dist
+        					bestPart = d
+        				end
+        			end
+        		end
+        	end
+        	return bestPart
+        end
+
+        local function FindAnchorFloor5(root, refPos)
+        	local bestPart, bestDist = nil, math.huge
+        	for _, d in ipairs(root:GetDescendants()) do
+        		if d:IsA("BasePart") and not d:IsA("Terrain") then
+        			local s = d.Size
+        			if math.abs(s.X - 33.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 68.0) <= 2.0 then
+        				local dist = (d.Position - refPos).Magnitude
+        				if dist < bestDist then
+        					bestDist = dist
+        					bestPart = d
+        				end
+        			end
+        		end
+        	end
+        	return bestPart
+        end
+
+        local HOMESTEAD_MOTIONS = {
+        	{
+        		id = "AtticJump",
+        		displayName = "حركة الأتيك",
+        		refAnchorPos = Vector3.new(-58.14, 7.70, 127.01),
+        		refStandPos = Vector3.new(-54.36, 10.20, 125.68),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		findAnchor = FindHomesteadCouch,
+        		frames = {
+        			{0.000, Vector3.new(-54.36, 13.20, 125.68), -171.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.04, -0.96, 0.26)},
+        			{0.020, Vector3.new(-54.36, 13.20, 125.68), -171.9, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.04, -0.96, 0.26)},
+        			{0.069, Vector3.new(-53.77, 13.19, 125.60), -173.3, Vector3.new(16.9, 0.0, -2.1), "R", Vector3.new(0.03, -0.96, 0.28)},
+        			{0.103, Vector3.new(-53.21, 13.20, 125.54), -174.4, Vector3.new(16.9, 0.1, -1.8), "R", Vector3.new(0.03, -0.95, 0.30)},
+        			{0.151, Vector3.new(-52.64, 13.20, 125.07), -176.3, Vector3.new(11.1, 0.0, -12.9), "R", Vector3.new(0.02, -0.94, 0.35)},
+        			{0.202, Vector3.new(-52.07, 13.20, 124.44), -178.5, Vector3.new(11.6, 0.0, -12.4), "R", Vector3.new(0.01, -0.91, 0.41)},
+        			{0.252, Vector3.new(-51.49, 12.93, 123.81),  179.9, Vector3.new(11.6, -9.8, -12.4), "R", Vector3.new(0.00, -0.85, 0.53)},
+        			{0.286, Vector3.new(-51.10, 12.48, 123.40),  177.9, Vector3.new(11.6, -16.3, -12.4), "R", Vector3.new(-0.02, -0.78, 0.63)},
+        			{0.305, Vector3.new(-50.91, 13.10, 123.19),  177.4, Vector3.new(11.6, 35.7, -12.4), "J", Vector3.new(-0.03, -0.73, 0.69)},
+        			{0.318, Vector3.new(-50.71, 13.66, 123.00), -177.4, Vector3.new(12.5, 32.4, -11.5), "F", Vector3.new(-0.03, -0.67, 0.74)},
+        			{0.369, Vector3.new(-50.08, 15.02, 122.42), -174.7, Vector3.new(12.5, 22.6, -11.5), "F", Vector3.new(-0.04, -0.49, 0.87)},
+        			{0.401, Vector3.new(-49.66, 15.65, 122.04), -175.0, Vector3.new(12.5, 16.1, -11.5), "F", Vector3.new(-0.04, -0.38, 0.92)},
+        			{0.453, Vector3.new(-48.98, 16.21, 121.42), -175.1, Vector3.new(12.6, 5.5, -11.4), "F", Vector3.new(-0.05, -0.26, 0.97)},
+        			{0.486, Vector3.new(-48.56, 16.04, 121.05), -174.2, Vector3.new(12.7, -7.8, -11.3), "F", Vector3.new(-0.06, -0.20, 0.98)},
+        			{0.536, Vector3.new(-47.87, 15.38, 120.67), -176.7, Vector3.new(14.9, -17.6, -4.6), "F", Vector3.new(-0.11, -0.15, 0.98)},
+        			{0.570, Vector3.new(-47.87, 16.34, 120.67),  173.5, Vector3.new(0.0, 30.3, 0.0), "J", Vector3.new(-0.12, -0.13, 0.98)},
+        			{0.617, Vector3.new(-47.89, 17.59, 120.86),  172.7, Vector3.new(-0.9, 20.5, 7.1), "F", Vector3.new(-0.13, -0.11, 0.99)},
+        			{0.635, Vector3.new(-47.91, 17.85, 120.97),  172.7, Vector3.new(-0.5, 12.0, 4.1), "C", Vector3.new(-0.13, -0.11, 0.99)},
+        			{0.652, Vector3.new(-47.86, 18.41, 120.65),  172.6, Vector3.new(2.5, 32.4, -19.3), "J", Vector3.new(-0.13, -0.10, 0.99)},
+        			{0.668, Vector3.new(-47.82, 18.92, 120.35),  172.5, Vector3.new(2.2, 29.1, -17.0), "F", Vector3.new(-0.13, -0.10, 0.99)},
+        			{0.718, Vector3.new(-47.74, 20.11, 119.70),  172.5, Vector3.new(1.3, 19.3, -9.9), "F", Vector3.new(-0.13, -0.10, 0.99)},
+        			{0.769, Vector3.new(-47.70, 20.81, 119.39),  172.5, Vector3.new(0.4, 9.5, -2.8), "F", Vector3.new(-0.13, -0.10, 0.99)},
+        			{0.817, Vector3.new(-47.70, 21.02, 119.43),  171.3, Vector3.new(-0.5, 0.5, 3.7), "F", Vector3.new(-0.15, -0.10, 0.98)},
+        			{0.853, Vector3.new(-47.76, 21.06, 119.79),  169.7, Vector3.new(-2.7, 4.4, 16.3), "L", Vector3.new(-0.18, -0.10, 0.98)},
+        			{0.885, Vector3.new(-47.87, 21.16, 120.34),  168.3, Vector3.new(-3.3, 1.7, 16.7), "R", Vector3.new(-0.20, -0.10, 0.97)},
+        			{0.935, Vector3.new(-48.02, 21.01, 121.11),  168.2, Vector3.new(-3.3, -7.3, 16.7), "R", Vector3.new(-0.20, -0.10, 0.97)},
+        			{0.984, Vector3.new(-48.18, 21.15, 121.88),  168.2, Vector3.new(-1.9, 2.1, 9.2), "R", Vector3.new(-0.20, -0.10, 0.97)},
+        			{1.035, Vector3.new(-48.22, 21.19, 122.08),  168.2, Vector3.new(-0.7, 0.3, 3.3), "R", Vector3.new(-0.20, -0.11, 0.97)},
+        			{1.086, Vector3.new(-48.25, 21.20, 122.25),  168.3, Vector3.new(-0.7, 0.0, 3.3), "R", Vector3.new(-0.20, -0.11, 0.97)},
+        			{1.135, Vector3.new(-48.28, 21.20, 122.40),  168.0, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.21, -0.12, 0.97)},
+        		}
+        	},
+        	{
+        		id = "RoofMotion",
+        		displayName = "حركة الروف",
+        		refAnchorPos = Vector3.new(4.40, 30.66, 147.74),
+        		refStandPos = Vector3.new(11.74, 33.94, 145.17),
+        		standRadiusXZ = 1.85,
+        		stopVelocityAtEnd = false,
+        		findAnchor = FindAnchorWedge,
+        		frames = {
+        			{0.000, Vector3.new(11.74, 36.94, 145.17), -86.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.55, -0.83, -0.03)},
+        			{0.019, Vector3.new(11.74, 36.94, 145.17), -86.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.55, -0.83, -0.03)},
+        			{0.067, Vector3.new(12.29, 36.95, 145.14), -87.1, Vector3.new(15.9, 0.4, -0.9), "R", Vector3.new(0.55, -0.84, -0.03)},
+        			{0.117, Vector3.new(13.08, 36.97, 145.11), -87.9, Vector3.new(16.0, 0.6, -0.7), "R", Vector3.new(0.54, -0.84, -0.02)},
+        			{0.167, Vector3.new(13.88, 37.00, 145.08), -88.8, Vector3.new(16.0, 0.6, -0.6), "R", Vector3.new(0.53, -0.85, -0.01)},
+        			{0.186, Vector3.new(14.15, 37.01, 145.07), -88.9, Vector3.new(16.0, 0.6, -0.6), "R", Vector3.new(0.53, -0.85, -0.01)},
+        			{0.205, Vector3.new(14.42, 37.63, 145.06), -88.9, Vector3.new(16.0, 35.7, -0.6), "J", Vector3.new(0.53, -0.85, -0.01)},
+        			{0.221, Vector3.new(14.75, 38.32, 145.05), -89.0, Vector3.new(16.0, 31.6, -0.3), "F", Vector3.new(0.53, -0.85, -0.01)},
+        			{0.271, Vector3.new(15.55, 39.63, 145.04), -89.5, Vector3.new(16.0, 21.8, -0.2), "F", Vector3.new(0.53, -0.85, -0.00)},
+        			{0.317, Vector3.new(16.28, 40.41, 145.03), -88.1, Vector3.new(16.0, 12.8, -0.3), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.368, Vector3.new(17.15, 40.79, 145.00), -88.0, Vector3.new(16.0, 2.2, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.417, Vector3.new(17.88, 40.67, 144.97), -88.0, Vector3.new(16.0, -6.8, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.469, Vector3.new(18.75, 39.99, 144.94), -88.0, Vector3.new(16.0, -17.4, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.518, Vector3.new(19.55, 38.85, 144.92), -88.0, Vector3.new(16.0, -27.2, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.552, Vector3.new(20.01, 37.96, 144.90), -88.0, Vector3.new(16.0, -33.0, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.601, Vector3.new(20.81, 36.05, 144.87), -88.4, Vector3.new(16.0, -42.8, -0.5), "F", Vector3.new(0.53, -0.85, -0.01)},
+        			{0.651, Vector3.new(21.61, 33.64, 144.85), -88.1, Vector3.new(16.0, -52.6, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.652, Vector3.new(21.61, 33.64, 144.85), -88.1, Vector3.new(16.0, -52.6, -0.5), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.702, Vector3.new(21.81, 35.18, 144.84), -87.9, Vector3.new(7.1, 26.2, -0.2), "F", Vector3.new(0.53, -0.85, -0.02)},
+        			{0.752, Vector3.new(22.42, 36.29, 144.82), -86.5, Vector3.new(14.9, 15.6, -0.7), "F", Vector3.new(0.53, -0.85, -0.03)},
+        			{0.802, Vector3.new(23.21, 36.80, 144.76), -85.3, Vector3.new(15.9, 5.8, -1.3), "F", Vector3.new(0.53, -0.85, -0.04)},
+        			{0.852, Vector3.new(24.01, 36.82, 144.70), -85.3, Vector3.new(15.9, -4.1, -1.3), "F", Vector3.new(0.53, -0.85, -0.04)},
+        			{0.901, Vector3.new(24.74, 36.41, 144.64), -84.9, Vector3.new(15.9, -13.0, -1.4), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{0.951, Vector3.new(25.54, 35.49, 144.56), -84.7, Vector3.new(15.9, -22.9, -1.5), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{1.000, Vector3.new(26.33, 34.08, 144.49), -84.7, Vector3.new(15.9, -32.7, -1.5), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{1.050, Vector3.new(27.13, 32.19, 144.41), -84.7, Vector3.new(15.9, -42.5, -1.5), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{1.101, Vector3.new(27.93, 29.80, 144.34), -84.7, Vector3.new(15.9, -52.3, -1.5), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{1.136, Vector3.new(28.40, 27.95, 144.29), -89.9, Vector3.new(10.6, -56.1, -1.4), "F", Vector3.new(0.53, -0.85, -0.05)},
+        			{1.171, Vector3.new(28.34, 25.87, 144.31), -91.2, Vector3.new(1.2, -57.5, 2.0), "F", Vector3.new(0.52, -0.85, -0.05)},
+        			{1.219, Vector3.new(27.96, 23.12, 144.55), -120.5, Vector3.new(2.6, -60.8, 10.2), "L", Vector3.new(0.43, -0.86, 0.29)},
+        			{1.250, Vector3.new(27.79, 21.03, 144.89), -161.4, Vector3.new(0.5, -65.1, 8.9), "R", Vector3.new(0.11, -0.94, 0.32)},
+        			{1.268, Vector3.new(27.80, 21.65, 145.03), -150.7, Vector3.new(0.5, 35.7, 8.9), "J", Vector3.new(0.19, -0.93, 0.33)},
+        			{1.285, Vector3.new(27.80, 22.21, 145.20), -141.3, Vector3.new(-0.9, 32.4, 10.8), "F", Vector3.new(0.29, -0.91, 0.30)},
+        			{1.335, Vector3.new(27.86, 23.66, 145.95), -109.7, Vector3.new(4.3, 21.8, 14.7), "F", Vector3.new(0.45, -0.89, 0.08)},
+        			{1.385, Vector3.new(28.24, 24.48, 146.60), -77.4, Vector3.new(10.4, 12.0, 11.2), "F", Vector3.new(0.44, -0.88, -0.16)},
+        			{1.434, Vector3.new(28.63, 24.78, 147.07), -53.4, Vector3.new(5.3, 1.9, 10.4), "F", Vector3.new(0.36, -0.88, -0.31)},
+        			{1.484, Vector3.new(29.03, 24.61, 147.46), -32.9, Vector3.new(10.1, -7.9, 5.2), "F", Vector3.new(0.22, -0.87, -0.45)},
+        			{1.535, Vector3.new(29.61, 23.95, 147.53), -9.1, Vector3.new(12.3, -17.8, -1.6), "F", Vector3.new(0.03, -0.86, -0.51)},
+        			{1.583, Vector3.new(30.20, 22.80, 147.26), 2.2, Vector3.new(11.3, -27.6, -8.6), "F", Vector3.new(-0.06, -0.85, -0.52)},
+        			{1.617, Vector3.new(30.50, 21.76, 147.02), -0.6, Vector3.new(6.8, -33.5, -4.7), "F", Vector3.new(-0.06, -0.85, -0.52)},
+        			{1.668, Vector3.new(30.78, 21.70, 147.49), -30.4, Vector3.new(5.6, 44.7, -2.8), "L", Vector3.new(0.29, -0.83, -0.48)},
+        			{1.702, Vector3.new(30.93, 23.13, 147.62), -76.5, Vector3.new(2.1, 34.9, -0.2), "R", Vector3.new(0.45, -0.88, -0.11)},
+        			{1.719, Vector3.new(30.97, 23.75, 147.61), -65.2, Vector3.new(2.1, 35.7, -0.2), "J", Vector3.new(0.43, -0.88, -0.20)},
+        			{1.720, Vector3.new(30.97, 23.75, 147.61), -65.2, Vector3.new(2.1, 35.7, -0.2), "J", Vector3.new(0.43, -0.88, -0.20)},
+        			{1.735, Vector3.new(30.98, 24.17, 147.61), -46.6, Vector3.new(0.3, 33.3, -0.0), "F", Vector3.new(0.36, -0.86, -0.35)},
+        			{1.784, Vector3.new(30.98, 25.57, 147.61), -7.2, Vector3.new(0.0, 23.4, -0.0), "F", Vector3.new(0.07, -0.85, -0.52)},
+        			{1.835, Vector3.new(30.98, 26.48, 147.61), 3.9, Vector3.new(0.0, 13.6, -0.0), "F", Vector3.new(-0.03, -0.86, -0.51)},
+        			{1.885, Vector3.new(30.98, 26.89, 147.61), 3.9, Vector3.new(0.0, 3.8, -0.0), "F", Vector3.new(-0.03, -0.86, -0.51)},
+        			{1.934, Vector3.new(30.98, 26.82, 147.61), 4.6, Vector3.new(0.0, -6.0, -0.0), "F", Vector3.new(-0.04, -0.86, -0.51)},
+        			{1.952, Vector3.new(30.98, 26.69, 147.61), 5.0, Vector3.new(0.0, -9.3, -0.0), "F", Vector3.new(-0.04, -0.86, -0.51)},
+        			{2.001, Vector3.new(30.96, 25.87, 147.39), 5.3, Vector3.new(-0.7, -19.9, -7.7), "F", Vector3.new(-0.05, -0.86, -0.51)},
+        			{2.052, Vector3.new(30.87, 24.76, 147.01), 0.8, Vector3.new(-4.8, -27.0, -4.4), "F", Vector3.new(-0.05, -0.86, -0.51)},
+        			{2.102, Vector3.new(30.55, 23.15, 147.07), -2.9, Vector3.new(-1.4, -36.6, 0.3), "F", Vector3.new(0.03, -0.85, -0.52)},
+        			{2.118, Vector3.new(30.56, 23.04, 147.21), -14.4, Vector3.new(1.7, 1.3, -4.4), "L", Vector3.new(0.18, -0.85, -0.50)},
+        			{2.151, Vector3.new(30.68, 23.06, 147.57), -67.5, Vector3.new(2.2, -2.1, 0.5), "R", Vector3.new(0.47, -0.86, -0.18)},
+        			{2.169, Vector3.new(30.72, 23.67, 147.61), -78.0, Vector3.new(2.2, 35.7, 0.5), "J", Vector3.new(0.46, -0.88, -0.09)},
+        			{2.185, Vector3.new(30.78, 24.23, 147.62), -73.1, Vector3.new(4.5, 32.4, -0.2), "F", Vector3.new(0.45, -0.88, -0.14)},
+        			{2.203, Vector3.new(30.88, 24.74, 147.62), -62.4, Vector3.new(6.6, 28.6, 0.0), "F", Vector3.new(0.42, -0.88, -0.23)},
+        			{2.252, Vector3.new(31.02, 25.90, 147.62), -27.0, Vector3.new(0.1, 18.8, 0.0), "F", Vector3.new(0.23, -0.87, -0.44)},
+        			{2.301, Vector3.new(31.02, 26.58, 147.62), -4.8, Vector3.new(0.0, 9.0, 0.0), "F", Vector3.new(0.04, -0.87, -0.50)},
+        			{2.351, Vector3.new(31.02, 26.76, 147.62), 7.3, Vector3.new(0.0, -0.8, 0.0), "F", Vector3.new(-0.06, -0.86, -0.50)},
+        			{2.402, Vector3.new(31.02, 26.46, 147.62), 8.7, Vector3.new(0.0, -10.6, 0.0), "F", Vector3.new(-0.08, -0.86, -0.51)},
+        			{2.452, Vector3.new(31.02, 25.57, 147.62), 9.1, Vector3.new(0.0, -21.2, 0.0), "F", Vector3.new(-0.08, -0.86, -0.51)},
+        			{2.469, Vector3.new(31.02, 25.18, 147.62), 9.2, Vector3.new(0.0, -24.5, 0.0), "F", Vector3.new(-0.08, -0.86, -0.51)},
+        			{2.503, Vector3.new(31.00, 24.24, 147.53), 9.2, Vector3.new(-0.8, -31.0, -4.7), "F", Vector3.new(-0.08, -0.86, -0.51)},
+        			{2.551, Vector3.new(31.09, 22.60, 147.21), -1.5, Vector3.new(4.4, -40.0, -8.8), "F", Vector3.new(-0.04, -0.85, -0.52)},
+        			{2.584, Vector3.new(31.35, 22.16, 147.43), -30.5, Vector3.new(11.8, 25.1, -3.6), "L", Vector3.new(0.31, -0.85, -0.42)},
+        			{2.618, Vector3.new(31.71, 22.79, 147.61), -57.6, Vector3.new(9.3, 15.9, -0.0), "R", Vector3.new(0.37, -0.90, -0.23)},
+        			{2.636, Vector3.new(31.91, 23.55, 147.61), -47.1, Vector3.new(9.3, 34.9, -0.0), "J", Vector3.new(0.32, -0.90, -0.29)},
+        			{2.651, Vector3.new(32.04, 23.97, 147.61), -38.5, Vector3.new(11.1, 32.4, 0.2), "F", Vector3.new(0.24, -0.90, -0.35)},
+        			{2.701, Vector3.new(32.71, 25.33, 147.49), -12.7, Vector3.new(14.4, 22.6, -5.5), "F", Vector3.new(0.05, -0.90, -0.42)},
+        			{2.753, Vector3.new(33.38, 26.24, 146.99), 8.9, Vector3.new(10.2, 12.0, -11.9), "F", Vector3.new(-0.13, -0.90, -0.41)},
+        			{2.800, Vector3.new(33.79, 26.54, 146.53), 39.5, Vector3.new(8.5, 1.8, -7.7), "F", Vector3.new(-0.30, -0.90, -0.32)},
+        			{2.850, Vector3.new(34.07, 26.37, 146.02), 64.8, Vector3.new(2.8, -8.0, -11.9), "F", Vector3.new(-0.46, -0.87, -0.17)},
+        			{2.900, Vector3.new(34.02, 25.70, 145.39), 84.5, Vector3.new(-4.2, -17.8, -12.6), "F", Vector3.new(-0.51, -0.86, 0.01)},
+        			{2.952, Vector3.new(33.58, 24.42, 144.78), 96.2, Vector3.new(-11.4, -28.5, -9.9), "F", Vector3.new(-0.47, -0.87, 0.12)},
+        			{3.002, Vector3.new(33.60, 22.80, 144.84), 102.0, Vector3.new(-2.7, -37.0, 3.8), "F", Vector3.new(-0.47, -0.88, 0.10)},
+        			{3.036, Vector3.new(33.62, 22.51, 144.90), 75.5, Vector3.new(-6.1, 17.6, -0.4), "L", Vector3.new(-0.46, -0.86, -0.20)},
+        			{3.069, Vector3.new(33.99, 22.88, 144.81), 7.8, Vector3.new(0.0, 10.4, -1.7), "R", Vector3.new(-0.06, -0.90, -0.42)},
+        			{3.086, Vector3.new(33.99, 23.50, 144.78), 9.2, Vector3.new(0.0, 35.7, -1.7), "J", Vector3.new(-0.07, -0.91, -0.42)},
+        			{3.100, Vector3.new(34.01, 24.06, 144.77), 20.5, Vector3.new(0.0, 32.4, -0.1), "F", Vector3.new(-0.15, -0.90, -0.41)},
+        			{3.152, Vector3.new(34.01, 25.51, 144.77), 66.1, Vector3.new(0.0, 21.8, -0.0), "F", Vector3.new(-0.41, -0.89, -0.18)},
+        			{3.201, Vector3.new(34.01, 26.33, 144.77), 89.3, Vector3.new(0.0, 12.0, -0.0), "F", Vector3.new(-0.46, -0.89, -0.01)},
+        			{3.251, Vector3.new(34.01, 26.66, 144.77), 91.2, Vector3.new(0.0, 3.0, -0.0), "F", Vector3.new(-0.46, -0.89, 0.01)},
+        			{3.300, Vector3.new(34.01, 26.54, 144.77), 93.9, Vector3.new(0.0, -6.8, -0.0), "F", Vector3.new(-0.46, -0.88, 0.03)},
+        			{3.320, Vector3.new(34.01, 26.35, 144.77), 95.3, Vector3.new(0.0, -10.9, -0.0), "F", Vector3.new(-0.46, -0.88, 0.04)},
+        			{3.369, Vector3.new(33.82, 25.54, 144.79), 96.6, Vector3.new(-7.1, -20.7, 0.8), "F", Vector3.new(-0.46, -0.88, 0.05)},
+        			{3.418, Vector3.new(33.40, 24.38, 144.86), 90.2, Vector3.new(-6.1, -27.8, 3.2), "F", Vector3.new(-0.48, -0.88, 0.03)},
+        			{3.469, Vector3.new(33.55, 23.08, 144.99), 80.7, Vector3.new(-5.7, 0.7, -2.1), "L", Vector3.new(-0.48, -0.87, -0.13)},
+        			{3.503, Vector3.new(33.94, 23.08, 144.86), 11.8, Vector3.new(0.6, -2.6, -1.9), "R", Vector3.new(-0.10, -0.86, -0.51)},
+        			{3.517, Vector3.new(34.01, 23.54, 144.84), -14.8, Vector3.new(0.6, 36.5, -1.9), "J", Vector3.new(0.12, -0.89, -0.45)},
+        			{3.535, Vector3.new(34.02, 24.12, 144.78), -14.6, Vector3.new(1.2, 33.3, -4.2), "F", Vector3.new(0.11, -0.89, -0.44)},
+        			{3.536, Vector3.new(34.02, 24.12, 144.78), -14.6, Vector3.new(1.2, 33.3, -4.2), "F", Vector3.new(0.11, -0.89, -0.44)},
+        			{3.585, Vector3.new(34.04, 25.51, 144.72), 30.4, Vector3.new(0.0, 23.4, -0.0), "F", Vector3.new(-0.24, -0.88, -0.41)},
+        			{3.635, Vector3.new(34.04, 26.42, 144.72), 69.5, Vector3.new(0.0, 13.6, -0.0), "F", Vector3.new(-0.45, -0.88, -0.17)},
+        			{3.684, Vector3.new(34.04, 26.84, 144.72), 88.4, Vector3.new(0.0, 3.8, -0.0), "F", Vector3.new(-0.47, -0.88, -0.01)},
+        			{3.734, Vector3.new(34.04, 26.76, 144.72), 95.0, Vector3.new(0.0, -6.0, -0.0), "F", Vector3.new(-0.48, -0.87, 0.04)},
+        			{3.770, Vector3.new(34.04, 26.38, 144.72), 96.1, Vector3.new(0.0, -13.3, -0.0), "F", Vector3.new(-0.49, -0.87, 0.05)},
+        			{3.818, Vector3.new(33.88, 25.55, 144.74), 97.1, Vector3.new(-6.5, -22.3, 0.8), "F", Vector3.new(-0.49, -0.87, 0.06)},
+        			{3.852, Vector3.new(33.57, 24.68, 144.78), 97.1, Vector3.new(-11.2, -28.9, 1.4), "F", Vector3.new(-0.49, -0.87, 0.06)},
+        			{3.889, Vector3.new(33.41, 23.47, 144.87), 88.3, Vector3.new(-3.8, -35.3, 2.8), "F", Vector3.new(-0.49, -0.87, 0.06)},
+        			{3.935, Vector3.new(33.60, 22.46, 144.95), 75.8, Vector3.new(-3.3, 16.7, -5.7), "L", Vector3.new(-0.51, -0.85, -0.16)},
+        			{3.969, Vector3.new(33.96, 22.91, 144.61), 6.5, Vector3.new(-0.4, 10.5, -9.5), "R", Vector3.new(-0.05, -0.85, -0.53)},
+        			{3.985, Vector3.new(33.95, 23.53, 144.45), -6.3, Vector3.new(-0.4, 35.7, -9.5), "J", Vector3.new(0.06, -0.86, -0.51)},
+        			{4.001, Vector3.new(33.99, 24.09, 144.29), -12.1, Vector3.new(2.4, 32.2, -9.5), "F", Vector3.new(0.08, -0.85, -0.52)},
+        			{4.052, Vector3.new(34.35, 25.52, 143.79), -23.0, Vector3.new(10.1, 21.6, -8.9), "F", Vector3.new(0.15, -0.83, -0.53)},
+        			{4.101, Vector3.new(34.95, 26.29, 143.44), -31.3, Vector3.new(14.6, 12.6, -6.4), "F", Vector3.new(0.25, -0.82, -0.51)},
+        			{4.151, Vector3.new(35.72, 26.66, 143.23), -39.3, Vector3.new(15.7, 2.8, -3.0), "F", Vector3.new(0.32, -0.82, -0.46)},
+        			{4.152, Vector3.new(35.72, 26.66, 143.23), -39.3, Vector3.new(15.7, 2.8, -3.0), "F", Vector3.new(0.32, -0.82, -0.46)},
+        			{4.201, Vector3.new(36.57, 26.50, 143.06), -36.3, Vector3.new(15.6, -7.8, -3.6), "F", Vector3.new(0.29, -0.82, -0.50)},
+        			{4.250, Vector3.new(37.27, 25.92, 142.85), -33.0, Vector3.new(15.3, -16.8, -4.8), "F", Vector3.new(0.26, -0.82, -0.51)},
+        			{4.285, Vector3.new(37.78, 25.23, 142.69), -30.4, Vector3.new(15.2, -23.3, -5.0), "F", Vector3.new(0.25, -0.82, -0.51)},
+        			{4.334, Vector3.new(37.96, 26.77, 142.62), -25.6, Vector3.new(6.6, 26.2, -2.7), "F", Vector3.new(0.19, -0.82, -0.54)},
+        			{4.385, Vector3.new(38.46, 27.81, 142.39), -20.5, Vector3.new(12.6, 16.4, -6.6), "F", Vector3.new(0.14, -0.82, -0.55)},
+        			{4.434, Vector3.new(39.13, 28.36, 141.97), -16.3, Vector3.new(13.3, 6.6, -8.9), "F", Vector3.new(0.10, -0.82, -0.56)},
+        			{4.484, Vector3.new(39.78, 28.43, 141.51), -14.4, Vector3.new(13.1, -3.2, -9.2), "F", Vector3.new(0.10, -0.82, -0.56)},
+        			{4.534, Vector3.new(40.44, 28.00, 141.05), -14.7, Vector3.new(13.0, -13.0, -9.3), "F", Vector3.new(0.09, -0.82, -0.56)},
+        			{4.584, Vector3.new(41.08, 27.08, 140.57), -12.7, Vector3.new(12.6, -22.9, -9.8), "F", Vector3.new(0.07, -0.82, -0.57)},
+        			{4.635, Vector3.new(41.70, 25.67, 140.07), -12.2, Vector3.new(12.5, -32.7, -10.0), "F", Vector3.new(0.06, -0.82, -0.57)},
+        			{4.684, Vector3.new(42.32, 23.77, 139.57), -12.5, Vector3.new(12.5, -42.5, -10.0), "F", Vector3.new(0.06, -0.82, -0.57)},
+        			{4.735, Vector3.new(42.97, 22.39, 139.58), -50.3, Vector3.new(14.0, 18.0, -1.1), "L", Vector3.new(0.47, -0.82, -0.33)},
+        			{4.768, Vector3.new(43.40, 22.83, 139.61), -71.4, Vector3.new(11.3, 10.0, 0.1), "R", Vector3.new(0.45, -0.88, -0.15)},
+        			{4.786, Vector3.new(43.59, 23.44, 139.62), -58.0, Vector3.new(11.3, 35.7, 0.1), "J", Vector3.new(0.41, -0.87, -0.26)},
+        			{4.801, Vector3.new(43.80, 24.00, 139.63), -48.7, Vector3.new(13.2, 32.4, 1.6), "F", Vector3.new(0.34, -0.87, -0.36)},
+        			{4.802, Vector3.new(43.80, 24.00, 139.63), -48.7, Vector3.new(13.2, 32.4, 1.6), "F", Vector3.new(0.34, -0.87, -0.36)},
+        			{4.851, Vector3.new(44.41, 25.36, 139.53), -11.2, Vector3.new(10.8, 22.6, -5.0), "F", Vector3.new(0.09, -0.86, -0.51)},
+        			{4.852, Vector3.new(44.41, 25.36, 139.53), -11.2, Vector3.new(10.8, 22.6, -5.0), "F", Vector3.new(0.09, -0.86, -0.51)},
+        			{4.902, Vector3.new(44.78, 26.23, 139.36), 0.6, Vector3.new(4.4, 12.8, -2.0), "F", Vector3.new(-0.01, -0.86, -0.51)},
+        			{4.951, Vector3.new(44.84, 26.60, 139.33), 5.1, Vector3.new(0.0, 3.0, -0.0), "F", Vector3.new(-0.05, -0.86, -0.50)},
+        			{5.001, Vector3.new(44.84, 26.49, 139.33), 6.3, Vector3.new(0.0, -6.8, -0.0), "F", Vector3.new(-0.06, -0.86, -0.51)},
+        			{5.035, Vector3.new(44.84, 26.14, 139.33), 6.4, Vector3.new(0.0, -13.3, -0.0), "F", Vector3.new(-0.06, -0.86, -0.51)},
+        			{5.084, Vector3.new(44.82, 25.20, 139.14), 6.5, Vector3.new(-0.8, -23.2, -7.1), "F", Vector3.new(-0.06, -0.86, -0.51)},
+        			{5.135, Vector3.new(44.62, 23.83, 139.10), 5.6, Vector3.new(-4.3, -31.9, -1.7), "F", Vector3.new(-0.05, -0.86, -0.51)},
+        			{5.168, Vector3.new(44.53, 23.02, 139.12), -8.1, Vector3.new(0.1, -0.5, -6.7), "L", Vector3.new(0.14, -0.84, -0.52)},
+        			{5.169, Vector3.new(44.53, 23.02, 139.12), -8.1, Vector3.new(0.1, -0.5, -6.7), "L", Vector3.new(0.14, -0.84, -0.52)},
+        			{5.202, Vector3.new(44.54, 23.10, 139.56), -70.2, Vector3.new(0.0, 0.3, 0.0), "R", Vector3.new(0.45, -0.88, -0.17)},
+        			{5.219, Vector3.new(44.54, 23.71, 139.63), -70.1, Vector3.new(0.0, 35.7, 0.0), "J", Vector3.new(0.42, -0.89, -0.15)},
+        			{5.234, Vector3.new(44.54, 24.27, 139.63), -55.7, Vector3.new(0.0, 32.4, 0.0), "F", Vector3.new(0.38, -0.89, -0.26)},
+        			{5.285, Vector3.new(44.54, 25.63, 139.63), -12.9, Vector3.new(0.0, 22.6, 0.0), "F", Vector3.new(0.11, -0.88, -0.46)},
+        			{5.335, Vector3.new(44.54, 26.55, 139.63), -2.1, Vector3.new(0.0, 12.0, 0.0), "F", Vector3.new(0.02, -0.89, -0.46)},
+        			{5.384, Vector3.new(44.54, 26.87, 139.63), -2.4, Vector3.new(0.0, 3.0, 0.0), "F", Vector3.new(0.02, -0.89, -0.46)},
+        			{5.402, Vector3.new(44.54, 26.89, 139.63), -2.4, Vector3.new(0.0, -0.3, 0.0), "F", Vector3.new(0.02, -0.89, -0.46)},
+        			{5.452, Vector3.new(44.55, 26.56, 139.41), -1.8, Vector3.new(0.3, -10.9, -7.7), "F", Vector3.new(0.01, -0.89, -0.47)},
+        			{5.502, Vector3.new(44.58, 25.86, 139.00), -0.1, Vector3.new(0.4, -16.1, -1.5), "F", Vector3.new(0.01, -0.89, -0.46)},
+        			{5.552, Vector3.new(44.72, 24.82, 139.02), -1.0, Vector3.new(3.9, -25.3, -0.4), "F", Vector3.new(0.01, -0.89, -0.46)},
+        			{5.553, Vector3.new(44.72, 24.82, 139.02), -1.0, Vector3.new(3.9, -25.3, -0.4), "F", Vector3.new(0.01, -0.89, -0.46)},
+        			{5.601, Vector3.new(44.89, 23.29, 139.10), -4.5, Vector3.new(3.3, -35.1, 1.8), "F", Vector3.new(0.04, -0.88, -0.47)},
+        			{5.619, Vector3.new(44.89, 23.02, 139.25), -16.2, Vector3.new(0.1, -2.2, 0.2), "L", Vector3.new(0.14, -0.87, -0.48)},
+        			{5.651, Vector3.new(44.89, 23.10, 139.55), -73.9, Vector3.new(-0.0, 1.2, 0.0), "R", Vector3.new(0.47, -0.87, -0.14)},
+        			{5.669, Vector3.new(44.89, 23.86, 139.55), -84.8, Vector3.new(-0.0, 34.9, 0.0), "J", Vector3.new(0.45, -0.89, -0.04)},
+        			{5.670, Vector3.new(44.89, 23.86, 139.55), -84.8, Vector3.new(-0.0, 34.9, 0.0), "J", Vector3.new(0.45, -0.89, -0.04)},
+        			{5.687, Vector3.new(44.91, 24.28, 139.59), -76.2, Vector3.new(1.8, 32.4, -0.2), "F", Vector3.new(0.45, -0.89, -0.12)},
+        			{5.735, Vector3.new(45.15, 25.62, 139.55), -24.0, Vector3.new(6.8, 22.3, -3.9), "F", Vector3.new(0.18, -0.88, -0.45)},
+        			{5.752, Vector3.new(45.27, 25.96, 139.46), -9.5, Vector3.new(6.6, 19.0, -6.3), "F", Vector3.new(0.06, -0.88, -0.48)},
+        			{5.801, Vector3.new(45.45, 26.64, 139.28), 4.0, Vector3.new(1.4, 9.2, -1.3), "F", Vector3.new(-0.03, -0.88, -0.48)},
+        			{5.852, Vector3.new(45.46, 26.84, 139.27), 4.0, Vector3.new(0.0, -0.6, -0.0), "F", Vector3.new(-0.03, -0.88, -0.48)},
+        			{5.885, Vector3.new(45.46, 26.70, 139.27), 4.3, Vector3.new(0.0, -7.1, -0.0), "F", Vector3.new(-0.04, -0.88, -0.48)},
+        			{5.934, Vector3.new(45.45, 26.08, 139.08), 4.8, Vector3.new(-0.6, -16.9, -7.1), "F", Vector3.new(-0.04, -0.88, -0.48)},
+        			{5.969, Vector3.new(45.37, 25.35, 139.08), 3.8, Vector3.new(-2.3, -22.0, 1.8), "F", Vector3.new(-0.04, -0.88, -0.48)},
+        			{6.018, Vector3.new(45.26, 24.13, 139.05), 4.2, Vector3.new(-1.9, -30.5, -0.1), "F", Vector3.new(-0.04, -0.88, -0.48)},
+        			{6.069, Vector3.new(45.18, 22.18, 139.05), -3.1, Vector3.new(-1.1, -40.3, -2.9), "F", Vector3.new(0.05, -0.88, -0.48)},
+        			{6.085, Vector3.new(45.19, 22.25, 139.36), -27.0, Vector3.new(1.1, 16.4, -3.6), "L", Vector3.new(0.26, -0.87, -0.42)},
+        			{6.135, Vector3.new(45.43, 23.04, 139.55), -93.1, Vector3.new(3.7, 11.5, -1.5), "R", Vector3.new(0.36, -0.93, 0.01)},
+        			{6.152, Vector3.new(45.50, 23.66, 139.53), -79.5, Vector3.new(3.7, 35.7, -1.5), "J", Vector3.new(0.37, -0.93, -0.07)},
+        			{6.169, Vector3.new(45.53, 24.20, 139.62), -61.6, Vector3.new(1.3, 31.7, 0.1), "F", Vector3.new(0.34, -0.92, -0.18)},
+        			{6.218, Vector3.new(45.54, 25.52, 139.62), -15.3, Vector3.new(0.0, 21.9, 0.0), "F", Vector3.new(0.11, -0.91, -0.39)},
+        			{6.267, Vector3.new(45.54, 26.35, 139.62), -0.8, Vector3.new(0.0, 12.1, 0.0), "F", Vector3.new(0.01, -0.92, -0.40)},
+        			{6.318, Vector3.new(45.54, 26.69, 139.62), 3.1, Vector3.new(0.0, 2.3, 0.0), "F", Vector3.new(-0.02, -0.92, -0.40)},
+        			{6.351, Vector3.new(45.54, 26.65, 139.62), 5.3, Vector3.new(0.0, -4.3, 0.0), "F", Vector3.new(-0.04, -0.92, -0.40)},
+        			{6.402, Vector3.new(45.51, 26.10, 139.39), 6.6, Vector3.new(-0.8, -14.9, -7.7), "F", Vector3.new(-0.05, -0.92, -0.40)},
+        			{6.453, Vector3.new(45.46, 25.16, 139.03), 1.5, Vector3.new(-0.6, -20.9, -0.7), "F", Vector3.new(-0.04, -0.92, -0.40)},
+        			{6.501, Vector3.new(45.36, 23.85, 139.04), 3.9, Vector3.new(-2.8, -30.5, -0.6), "F", Vector3.new(-0.03, -0.92, -0.40)},
+        			{6.535, Vector3.new(45.31, 23.08, 139.10), -6.4, Vector3.new(-0.3, -6.9, -6.8), "L", Vector3.new(0.10, -0.90, -0.42)},
+        			{6.568, Vector3.new(45.43, 23.08, 139.57), -72.0, Vector3.new(2.0, -2.1, 0.4), "R", Vector3.new(0.38, -0.92, -0.12)},
+        			{6.584, Vector3.new(45.46, 23.70, 139.60), -79.2, Vector3.new(2.0, 35.7, 0.4), "J", Vector3.new(0.34, -0.94, -0.06)},
+        			{6.601, Vector3.new(45.52, 24.26, 139.62), -68.1, Vector3.new(4.3, 32.4, -0.2), "F", Vector3.new(0.34, -0.93, -0.14)},
+        			{6.619, Vector3.new(45.61, 24.76, 139.60), -49.0, Vector3.new(6.4, 29.2, -1.4), "F", Vector3.new(0.29, -0.92, -0.27)},
+        			{6.669, Vector3.new(45.74, 26.03, 139.57), 0.6, Vector3.new(0.0, 18.5, -0.0), "F", Vector3.new(-0.00, -0.91, -0.41)},
+        			{6.719, Vector3.new(45.74, 26.66, 139.57), 7.5, Vector3.new(0.0, 9.5, -0.0), "F", Vector3.new(-0.05, -0.92, -0.40)},
+        			{6.767, Vector3.new(45.74, 26.87, 139.57), 7.6, Vector3.new(0.0, -0.3, -0.0), "F", Vector3.new(-0.05, -0.91, -0.40)},
+        			{6.803, Vector3.new(45.74, 26.74, 139.57), 8.1, Vector3.new(0.0, -6.8, -0.0), "F", Vector3.new(-0.06, -0.91, -0.40)},
+        			{6.852, Vector3.new(45.71, 26.13, 139.38), 9.3, Vector3.new(-1.1, -16.6, -7.1), "F", Vector3.new(-0.07, -0.91, -0.40)},
+        			{6.902, Vector3.new(45.65, 25.10, 139.05), 6.3, Vector3.new(-0.7, -21.7, 0.9), "F", Vector3.new(-0.07, -0.91, -0.40)},
+        			{6.951, Vector3.new(45.62, 23.75, 139.05), 8.9, Vector3.new(-0.3, -31.1, 0.1), "F", Vector3.new(-0.06, -0.92, -0.40)},
+        			{7.000, Vector3.new(45.57, 22.46, 139.21), -15.7, Vector3.new(-0.2, 11.6, -4.7), "L", Vector3.new(0.15, -0.90, -0.40)},
+        			{7.036, Vector3.new(45.70, 22.87, 139.53), -93.1, Vector3.new(4.3, 10.2, -2.9), "L", Vector3.new(0.40, -0.91, 0.01)},
+        			{7.051, Vector3.new(45.74, 22.99, 139.59), -111.6, Vector3.new(1.3, 5.8, 0.2), "R", Vector3.new(0.32, -0.94, 0.13)},
+        			{7.053, Vector3.new(45.74, 22.99, 139.59), -111.6, Vector3.new(1.3, 5.8, 0.2), "R", Vector3.new(0.32, -0.94, 0.13)},
+        			{7.070, Vector3.new(45.76, 23.61, 139.63), -112.5, Vector3.new(1.3, 35.7, 0.2), "J", Vector3.new(0.32, -0.94, 0.13)},
+        			{7.085, Vector3.new(45.79, 24.17, 139.66), -112.6, Vector3.new(2.1, 32.4, 2.5), "F", Vector3.new(0.35, -0.93, 0.11)},
+        			{7.134, Vector3.new(45.99, 25.52, 139.95), -94.2, Vector3.new(6.0, 22.6, 8.3), "F", Vector3.new(0.37, -0.93, -0.02)},
+        			{7.153, Vector3.new(46.11, 25.87, 140.10), -86.1, Vector3.new(8.2, 19.4, 9.2), "F", Vector3.new(0.36, -0.93, -0.07)},
+        			{7.185, Vector3.new(46.33, 26.39, 140.48), -75.2, Vector3.new(5.8, 12.8, 13.3), "F", Vector3.new(0.32, -0.94, -0.13)},
+        			{7.235, Vector3.new(46.71, 26.77, 141.25), -66.6, Vector3.new(7.9, 2.2, 13.9), "F", Vector3.new(0.28, -0.94, -0.18)},
+        			{7.285, Vector3.new(47.18, 26.62, 141.90), -56.1, Vector3.new(10.0, -7.6, 12.5), "F", Vector3.new(0.27, -0.94, -0.24)},
+        			{7.334, Vector3.new(47.68, 26.04, 142.43), -48.6, Vector3.new(11.6, -16.6, 11.0), "F", Vector3.new(0.23, -0.94, -0.27)},
+        			{7.384, Vector3.new(48.31, 24.95, 142.93), -42.1, Vector3.new(13.0, -26.4, 9.4), "F", Vector3.new(0.20, -0.94, -0.29)},
+        			{7.385, Vector3.new(48.31, 24.95, 142.93), -42.1, Vector3.new(13.0, -26.4, 9.4), "F", Vector3.new(0.20, -0.94, -0.29)},
+        			{7.419, Vector3.new(48.38, 26.02, 142.98), -41.9, Vector3.new(3.9, 29.5, 2.7), "F", Vector3.new(0.20, -0.94, -0.29)},
+        			{7.468, Vector3.new(48.76, 27.23, 143.04), -54.5, Vector3.new(10.6, 19.7, 0.3), "F", Vector3.new(0.27, -0.93, -0.23)},
+        			{7.519, Vector3.new(49.49, 27.99, 143.17), -82.3, Vector3.new(14.6, 9.0, 5.6), "F", Vector3.new(0.36, -0.93, -0.09)},
+        			{7.551, Vector3.new(49.89, 28.15, 143.40), -83.5, Vector3.new(13.3, 3.3, 8.8), "F", Vector3.new(0.37, -0.93, -0.07)},
+        			{7.600, Vector3.new(50.66, 28.02, 143.65), -79.2, Vector3.new(14.9, -7.3, 1.2), "F", Vector3.new(0.37, -0.93, -0.07)},
+        			{7.651, Vector3.new(51.37, 27.46, 143.57), -79.2, Vector3.new(15.7, -16.3, -3.0), "F", Vector3.new(0.37, -0.93, -0.07)},
+        			{7.700, Vector3.new(52.15, 26.38, 143.42), -79.1, Vector3.new(15.7, -26.1, -3.0), "F", Vector3.new(0.37, -0.93, -0.07)},
+        			{7.750, Vector3.new(52.94, 24.81, 143.27), -79.9, Vector3.new(15.7, -35.9, -3.0), "F", Vector3.new(0.37, -0.93, -0.07)},
+        			{7.802, Vector3.new(53.10, 23.07, 143.23), -109.2, Vector3.new(7.1, -7.7, 2.2), "L", Vector3.new(0.34, -0.92, 0.21)},
+        			{7.835, Vector3.new(52.81, 23.08, 143.38), -164.7, Vector3.new(0.0, -1.2, 2.9), "R", Vector3.new(0.07, -0.96, 0.26)},
+        			{7.852, Vector3.new(52.78, 23.69, 143.43), -155.4, Vector3.new(0.0, 35.7, 2.9), "J", Vector3.new(0.11, -0.96, 0.25)},
+        			{7.867, Vector3.new(52.79, 24.26, 143.50), -140.7, Vector3.new(1.2, 32.4, 5.0), "F", Vector3.new(0.19, -0.95, 0.23)},
+        			{7.887, Vector3.new(52.84, 24.88, 143.62), -126.5, Vector3.new(3.6, 28.3, 6.8), "F", Vector3.new(0.26, -0.95, 0.18)},
+        			{7.934, Vector3.new(52.93, 25.95, 143.79), -86.2, Vector3.new(0.5, 19.4, 1.0), "F", Vector3.new(0.34, -0.94, -0.02)},
+        			{7.985, Vector3.new(52.93, 26.66, 143.79), -76.9, Vector3.new(0.0, 9.5, 0.0), "F", Vector3.new(0.32, -0.94, -0.07)},
+        			{8.035, Vector3.new(52.93, 26.87, 143.79), -74.8, Vector3.new(0.0, -0.3, 0.0), "F", Vector3.new(0.32, -0.94, -0.09)},
+        			{8.085, Vector3.new(52.93, 26.59, 143.79), -74.8, Vector3.new(0.0, -10.1, 0.0), "F", Vector3.new(0.32, -0.94, -0.09)},
+        			{8.135, Vector3.new(52.93, 25.82, 143.79), -74.5, Vector3.new(0.0, -19.9, 0.0), "F", Vector3.new(0.32, -0.94, -0.09)},
+        			{8.136, Vector3.new(52.93, 25.82, 143.79), -74.5, Vector3.new(0.0, -19.9, 0.0), "F", Vector3.new(0.32, -0.94, -0.09)},
+        			{8.155, Vector3.new(52.97, 25.36, 143.78), -74.3, Vector3.new(2.9, -24.0, -0.8), "F", Vector3.new(0.31, -0.95, -0.09)},
+        			{8.201, Vector3.new(53.23, 24.03, 143.85), -80.1, Vector3.new(8.1, -33.0, 3.2), "F", Vector3.new(0.31, -0.95, -0.09)},
+        			{8.252, Vector3.new(53.27, 22.13, 143.92), -95.1, Vector3.new(3.1, -42.5, 2.9), "F", Vector3.new(0.34, -0.94, 0.00)},
+        			{8.268, Vector3.new(53.10, 22.30, 144.03), -109.7, Vector3.new(4.5, 21.1, 8.9), "L", Vector3.new(0.31, -0.94, 0.14)},
+        			{8.301, Vector3.new(52.78, 22.86, 144.46), -158.3, Vector3.new(-0.6, 13.3, 11.3), "R", Vector3.new(0.07, -0.98, 0.19)},
+        			{8.318, Vector3.new(52.77, 23.48, 144.64), -155.9, Vector3.new(-0.6, 35.7, 11.3), "J", Vector3.new(0.08, -0.98, 0.17)},
+        			{8.335, Vector3.new(52.74, 24.04, 144.85), -150.0, Vector3.new(-2.6, 32.4, 12.7), "F", Vector3.new(0.12, -0.98, 0.17)},
+        			{8.385, Vector3.new(52.69, 25.40, 145.60), -109.5, Vector3.new(2.0, 22.6, 15.4), "F", Vector3.new(0.28, -0.96, 0.06)},
+        			{8.434, Vector3.new(52.97, 26.26, 146.29), -74.4, Vector3.new(8.4, 12.8, 12.3), "F", Vector3.new(0.28, -0.95, -0.12)},
+        			{8.469, Vector3.new(53.31, 26.57, 146.64), -54.4, Vector3.new(11.5, 6.3, 8.7), "F", Vector3.new(0.23, -0.95, -0.21)},
+        			{8.519, Vector3.new(54.02, 26.60, 146.90), -30.1, Vector3.new(14.1, -4.3, 1.5), "F", Vector3.new(0.13, -0.94, -0.33)},
+        			{8.567, Vector3.new(54.66, 26.17, 146.80), -9.4, Vector3.new(13.6, -13.3, -5.0), "F", Vector3.new(0.02, -0.92, -0.39)},
+        			{8.618, Vector3.new(55.27, 25.24, 146.37), 5.2, Vector3.new(10.7, -23.2, -11.5), "F", Vector3.new(-0.07, -0.91, -0.41)},
+        			{8.668, Vector3.new(55.58, 23.85, 146.14), 5.3, Vector3.new(3.6, -31.9, -1.2), "F", Vector3.new(-0.09, -0.91, -0.41)},
+        			{8.669, Vector3.new(55.58, 23.85, 146.14), 5.3, Vector3.new(3.6, -31.9, -1.2), "F", Vector3.new(-0.09, -0.91, -0.41)},
+        			{8.702, Vector3.new(55.65, 23.04, 146.21), -13.6, Vector3.new(1.0, -0.8, -5.8), "L", Vector3.new(0.15, -0.90, -0.41)},
+        			{8.736, Vector3.new(55.77, 23.06, 146.56), -73.4, Vector3.new(1.8, -1.7, 0.2), "R", Vector3.new(0.33, -0.94, -0.09)},
+        			{8.752, Vector3.new(55.80, 23.68, 146.62), -72.6, Vector3.new(1.8, 35.7, 0.2), "J", Vector3.new(0.32, -0.94, -0.10)},
+        			{8.768, Vector3.new(55.81, 24.24, 146.62), -62.3, Vector3.new(0.1, 32.4, 0.0), "F", Vector3.new(0.32, -0.93, -0.17)},
+        			{8.819, Vector3.new(55.81, 25.59, 146.62), -21.5, Vector3.new(0.0, 22.6, 0.0), "F", Vector3.new(0.15, -0.92, -0.37)},
+        			{8.868, Vector3.new(55.81, 26.46, 146.62), -7.6, Vector3.new(0.0, 12.8, 0.0), "F", Vector3.new(0.05, -0.92, -0.39)},
+        			{8.918, Vector3.new(55.81, 26.84, 146.62), -7.4, Vector3.new(0.0, 3.0, 0.0), "F", Vector3.new(0.05, -0.92, -0.38)},
+        			{8.969, Vector3.new(55.81, 26.69, 146.62), -7.2, Vector3.new(0.0, -7.6, 0.0), "F", Vector3.new(0.05, -0.92, -0.39)},
+        			{9.017, Vector3.new(55.81, 26.11, 146.62), -6.2, Vector3.new(0.0, -16.6, 0.0), "F", Vector3.new(0.04, -0.92, -0.39)},
+        			{9.035, Vector3.new(55.81, 25.80, 146.62), -6.0, Vector3.new(0.0, -19.9, 0.0), "F", Vector3.new(0.04, -0.92, -0.39)},
+        			{9.084, Vector3.new(55.83, 24.54, 146.43), -6.0, Vector3.new(0.7, -29.7, -7.1), "F", Vector3.new(0.04, -0.92, -0.39)},
+        			{9.121, Vector3.new(55.86, 23.43, 146.10), -6.2, Vector3.new(1.2, -36.2, -11.9), "F", Vector3.new(0.04, -0.92, -0.39)},
+        			{9.151, Vector3.new(56.00, 22.64, 146.14), -10.3, Vector3.new(3.6, 6.5, -5.8), "L", Vector3.new(0.10, -0.92, -0.39)},
+        			{9.203, Vector3.new(56.28, 23.01, 146.59), -86.1, Vector3.new(3.2, 2.8, 0.0), "R", Vector3.new(0.32, -0.95, -0.02)},
+        			{9.218, Vector3.new(56.32, 23.48, 146.59), -77.9, Vector3.new(3.2, 36.5, 0.0), "J", Vector3.new(0.33, -0.94, -0.07)},
+        			{9.235, Vector3.new(56.40, 24.05, 146.62), -66.3, Vector3.new(5.4, 33.1, -0.2), "F", Vector3.new(0.32, -0.93, -0.15)},
+        			{9.252, Vector3.new(56.51, 24.57, 146.60), -51.1, Vector3.new(7.4, 29.8, -1.6), "F", Vector3.new(0.28, -0.93, -0.24)},
+        			{9.302, Vector3.new(56.69, 25.79, 146.56), -11.1, Vector3.new(0.4, 20.0, -0.1), "F", Vector3.new(0.07, -0.93, -0.37)},
+        			{9.351, Vector3.new(56.69, 26.52, 146.56), -4.9, Vector3.new(0.0, 10.2, -0.0), "F", Vector3.new(0.03, -0.93, -0.35)},
+        			{9.400, Vector3.new(56.69, 26.77, 146.56), -4.5, Vector3.new(0.0, 0.4, -0.0), "F", Vector3.new(0.03, -0.94, -0.35)},
+        			{9.436, Vector3.new(56.69, 26.66, 146.56), -3.6, Vector3.new(0.0, -6.2, -0.0), "F", Vector3.new(0.02, -0.93, -0.36)},
+        			{9.483, Vector3.new(56.70, 26.08, 146.37), -2.1, Vector3.new(0.4, -16.0, -7.1), "F", Vector3.new(0.01, -0.93, -0.36)},
+        			{9.537, Vector3.new(56.73, 24.98, 146.02), 0.1, Vector3.new(0.4, -21.7, 0.3), "F", Vector3.new(0.01, -0.93, -0.36)},
+        			{9.586, Vector3.new(56.85, 23.63, 146.08), -3.4, Vector3.new(1.9, -31.5, 0.7), "F", Vector3.new(0.02, -0.94, -0.35)},
+        			{9.601, Vector3.new(56.91, 23.21, 146.19), -10.0, Vector3.new(4.4, -34.0, 2.5), "F", Vector3.new(0.07, -0.94, -0.34)},
+        			{9.618, Vector3.new(56.92, 22.97, 146.38), -26.1, Vector3.new(0.1, -0.6, 0.3), "L", Vector3.new(0.17, -0.93, -0.33)},
+        			{9.651, Vector3.new(56.92, 23.08, 146.57), -88.0, Vector3.new(-0.0, 1.6, 0.0), "R", Vector3.new(0.35, -0.94, -0.02)},
+        			{9.669, Vector3.new(56.92, 23.70, 146.57), -95.4, Vector3.new(-0.0, 35.7, 0.0), "J", Vector3.new(0.32, -0.95, 0.03)},
+        			{9.685, Vector3.new(56.92, 24.26, 146.57), -80.7, Vector3.new(-0.0, 32.4, 0.0), "F", Vector3.new(0.34, -0.94, -0.06)},
+        			{9.735, Vector3.new(56.92, 25.61, 146.61), -15.5, Vector3.new(-0.0, 22.6, 0.0), "F", Vector3.new(0.09, -0.94, -0.32)},
+        			{9.785, Vector3.new(56.92, 26.48, 146.61), 0.4, Vector3.new(-0.0, 12.8, 0.0), "F", Vector3.new(-0.00, -0.95, -0.32)},
+        			{9.835, Vector3.new(56.92, 26.85, 146.61), -0.0, Vector3.new(-0.0, 3.0, 0.0), "F", Vector3.new(0.00, -0.95, -0.31)},
+        			{9.869, Vector3.new(56.92, 26.83, 146.61), 0.3, Vector3.new(-0.0, -3.5, 0.0), "F", Vector3.new(-0.00, -0.95, -0.31)},
+        			{9.917, Vector3.new(56.92, 26.39, 146.42), 4.7, Vector3.new(-0.3, -13.3, -7.1), "F", Vector3.new(-0.03, -0.95, -0.32)},
+        			{9.952, Vector3.new(56.88, 25.74, 146.07), 4.1, Vector3.new(-3.0, -18.9, -6.1), "F", Vector3.new(-0.04, -0.95, -0.32)},
+        			{10.001, Vector3.new(56.48, 24.65, 146.12), 5.7, Vector3.new(-8.8, -27.9, -0.7), "F", Vector3.new(-0.03, -0.95, -0.32)},
+        			{10.050, Vector3.new(56.16, 23.01, 146.09), -3.8, Vector3.new(-2.1, -36.9, 0.9), "F", Vector3.new(0.03, -0.94, -0.33)},
+        			{10.069, Vector3.new(56.16, 22.93, 146.24), -17.2, Vector3.new(1.5, 3.6, -3.9), "L", Vector3.new(0.13, -0.94, -0.32)},
+        			{10.070, Vector3.new(56.16, 22.93, 146.24), -17.2, Vector3.new(1.5, 3.6, -3.9), "L", Vector3.new(0.13, -0.94, -0.32)},
+        			{10.102, Vector3.new(56.17, 23.10, 146.58), -84.1, Vector3.new(-0.0, 1.9, 0.0), "R", Vector3.new(0.30, -0.95, -0.03)},
+        			{10.118, Vector3.new(56.17, 23.56, 146.58), -88.5, Vector3.new(-0.0, 36.5, 0.0), "J", Vector3.new(0.28, -0.96, -0.01)},
+        			{10.133, Vector3.new(56.17, 24.14, 146.58), -81.5, Vector3.new(-0.0, 33.3, 0.0), "F", Vector3.new(0.29, -0.96, -0.04)},
+        			{10.183, Vector3.new(56.17, 25.54, 146.61), -34.8, Vector3.new(-0.0, 23.4, 0.0), "F", Vector3.new(0.18, -0.95, -0.25)},
+        			{10.235, Vector3.new(56.17, 26.44, 146.61), -3.8, Vector3.new(-0.0, 13.6, 0.0), "F", Vector3.new(0.02, -0.95, -0.32)},
+        			{10.285, Vector3.new(56.17, 26.86, 146.61), 2.7, Vector3.new(-0.0, 3.8, 0.0), "F", Vector3.new(-0.02, -0.95, -0.32)},
+        			{10.303, Vector3.new(56.17, 26.89, 146.61), 4.4, Vector3.new(-0.0, 0.6, 0.0), "F", Vector3.new(-0.02, -0.95, -0.32)},
+        			{10.350, Vector3.new(56.15, 26.65, 146.42), 7.1, Vector3.new(-0.7, -9.3, -7.1), "F", Vector3.new(-0.04, -0.95, -0.32)},
+        			{10.385, Vector3.new(56.10, 26.16, 146.08), 5.0, Vector3.new(-3.3, -14.8, -6.1), "F", Vector3.new(-0.04, -0.95, -0.32)},
+        			{10.434, Vector3.new(55.68, 25.25, 146.14), 7.0, Vector3.new(-9.0, -23.8, -0.6), "F", Vector3.new(-0.04, -0.95, -0.32)},
+        			{10.485, Vector3.new(55.28, 23.80, 146.05), 2.9, Vector3.new(-7.1, -33.3, -3.0), "F", Vector3.new(-0.02, -0.95, -0.32)},
+        			{10.518, Vector3.new(55.25, 22.97, 146.37), -25.8, Vector3.new(1.8, 0.3, -3.4), "L", Vector3.new(0.18, -0.94, -0.30)},
+        			{10.554, Vector3.new(55.36, 23.04, 146.58), -90.1, Vector3.new(1.1, -1.1, 0.0), "R", Vector3.new(0.29, -0.96, 0.00)},
+        			{10.569, Vector3.new(55.38, 23.50, 146.58), -89.0, Vector3.new(1.1, 36.5, 0.0), "J", Vector3.new(0.29, -0.96, -0.00)},
+        			{10.585, Vector3.new(55.42, 24.08, 146.58), -78.8, Vector3.new(3.5, 33.3, -0.0), "F", Vector3.new(0.31, -0.95, -0.07)},
+        			{10.586, Vector3.new(55.42, 24.08, 146.58), -78.8, Vector3.new(3.5, 33.3, -0.0), "F", Vector3.new(0.31, -0.95, -0.07)},
+        			{10.634, Vector3.new(55.46, 25.47, 146.62), -26.6, Vector3.new(0.0, 23.4, 0.0), "F", Vector3.new(0.16, -0.94, -0.31)},
+        			{10.685, Vector3.new(55.46, 26.43, 146.62), -1.6, Vector3.new(0.0, 12.8, 0.0), "F", Vector3.new(0.01, -0.94, -0.34)},
+        			{10.734, Vector3.new(55.46, 26.79, 146.62), 4.7, Vector3.new(0.0, 3.8, 0.0), "F", Vector3.new(-0.03, -0.94, -0.34)},
+        			{10.783, Vector3.new(55.46, 26.72, 146.62), 9.6, Vector3.new(0.0, -6.0, 0.0), "F", Vector3.new(-0.06, -0.94, -0.34)},
+        			{10.819, Vector3.new(55.46, 26.39, 146.62), 10.9, Vector3.new(0.0, -12.6, 0.0), "F", Vector3.new(-0.07, -0.94, -0.35)},
+        			{10.867, Vector3.new(55.42, 25.50, 146.43), 10.9, Vector3.new(-1.4, -22.4, -7.0), "F", Vector3.new(-0.07, -0.94, -0.35)},
+        			{10.919, Vector3.new(55.23, 24.02, 146.11), 6.4, Vector3.new(-6.1, -31.2, -0.5), "F", Vector3.new(-0.05, -0.94, -0.35)},
+        			{10.934, Vector3.new(55.16, 23.61, 146.09), 5.1, Vector3.new(-5.7, -33.7, -2.3), "F", Vector3.new(-0.03, -0.94, -0.35)},
+        			{10.969, Vector3.new(55.31, 22.97, 146.40), -30.0, Vector3.new(9.2, 4.6, -3.4), "L", Vector3.new(0.21, -0.93, -0.31)},
+        			{11.001, Vector3.new(55.55, 22.95, 146.58), -94.1, Vector3.new(6.8, -3.0, -0.0), "R", Vector3.new(0.35, -0.94, 0.03)},
+        			{11.019, Vector3.new(55.66, 23.57, 146.58), -109.1, Vector3.new(6.8, 35.7, -0.0), "J", Vector3.new(0.31, -0.94, 0.11)},
+        			{11.035, Vector3.new(55.77, 24.13, 146.64), -119.1, Vector3.new(6.8, 32.4, 2.3), "F", Vector3.new(0.30, -0.94, 0.15)},
+        			{11.084, Vector3.new(56.09, 25.49, 146.95), -122.8, Vector3.new(5.8, 22.6, 9.4), "F", Vector3.new(0.31, -0.94, 0.16)},
+        			{11.134, Vector3.new(56.36, 26.35, 147.60), -120.2, Vector3.new(5.4, 12.8, 15.0), "F", Vector3.new(0.31, -0.94, 0.14)},
+        			{11.185, Vector3.new(56.66, 26.73, 148.34), -118.4, Vector3.new(6.1, 3.0, 14.8), "F", Vector3.new(0.32, -0.94, 0.13)},
+        			{11.218, Vector3.new(56.89, 26.69, 148.90), -119.8, Vector3.new(6.2, -4.3, 14.8), "F", Vector3.new(0.32, -0.94, 0.13)},
+        			{11.269, Vector3.new(57.19, 26.20, 149.64), -122.3, Vector3.new(6.0, -14.2, 14.8), "F", Vector3.new(0.31, -0.94, 0.15)},
+        			{11.318, Vector3.new(57.40, 25.33, 150.34), -133.7, Vector3.new(3.1, -23.2, 15.7), "F", Vector3.new(0.26, -0.94, 0.21)},
+        			{11.367, Vector3.new(57.43, 23.91, 151.14), -144.5, Vector3.new(-0.6, -33.0, 16.0), "F", Vector3.new(0.21, -0.95, 0.24)},
+        			{11.368, Vector3.new(57.43, 23.91, 151.14), -144.5, Vector3.new(-0.6, -33.0, 16.0), "F", Vector3.new(0.21, -0.95, 0.24)},
+        			{11.403, Vector3.new(57.43, 24.98, 151.22), -143.3, Vector3.new(-0.3, 29.5, 4.8), "F", Vector3.new(0.22, -0.94, 0.24)},
+        			{11.451, Vector3.new(57.25, 26.19, 151.57), -129.7, Vector3.new(-6.1, 19.7, 8.9), "F", Vector3.new(0.28, -0.94, 0.18)},
+        			{11.469, Vector3.new(57.14, 26.48, 151.74), -126.5, Vector3.new(-7.2, 16.4, 11.0), "F", Vector3.new(0.29, -0.94, 0.16)},
+        			{11.517, Vector3.new(56.96, 27.04, 152.35), -117.5, Vector3.new(-0.4, 6.6, 13.2), "F", Vector3.new(0.32, -0.94, 0.12)},
+        			{11.570, Vector3.new(57.16, 27.08, 153.09), -107.1, Vector3.new(7.3, -4.1, 13.7), "F", Vector3.new(0.36, -0.93, 0.06)},
+        			{11.617, Vector3.new(57.36, 26.70, 153.61), -91.5, Vector3.new(-0.5, -11.8, 9.1), "F", Vector3.new(0.39, -0.92, -0.02)},
+        			{11.667, Vector3.new(57.23, 25.84, 154.02), -87.2, Vector3.new(-0.6, -21.7, 8.9), "F", Vector3.new(0.39, -0.92, -0.06)},
+        			{11.702, Vector3.new(57.30, 25.00, 154.32), -87.9, Vector3.new(4.1, -28.2, 9.0), "F", Vector3.new(0.40, -0.92, -0.06)},
+        		}
+        	},
+        	{
+        		id = "BarnClimbMotion",
+        		displayName = "الحركة التالتة",
+        		refAnchorPos = Vector3.new(13.40, 6.70, 114.00),
+        		refStandPos = Vector3.new(12.73, 9.20, 114.29),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		findAnchor = FindAnchorBlock3,
+        		frames = {
+        			{0.000, Vector3.new(12.73, 12.20, 114.29), 99.5, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.09)},
+        			{0.017, Vector3.new(12.73, 12.20, 114.29), 97.6, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.07)},
+        			{0.038, Vector3.new(12.73, 12.82, 114.29), 95.6, Vector3.new(-0.0, 35.7, -0.0), "J", Vector3.new(-0.50, -0.86, 0.05)},
+        			{0.057, Vector3.new(12.73, 13.38, 114.32), 98.3, Vector3.new(0.2, 32.4, 2.4), "F", Vector3.new(-0.47, -0.88, 0.03)},
+        			{0.100, Vector3.new(12.75, 14.73, 114.63), 95.4, Vector3.new(0.2, 22.6, 9.5), "F", Vector3.new(-0.38, -0.93, -0.01)},
+        			{0.135, Vector3.new(12.74, 15.36, 115.03), 90.7, Vector3.new(-0.7, 16.1, 14.2), "F", Vector3.new(-0.31, -0.95, -0.04)},
+        			{0.185, Vector3.new(12.60, 15.90, 115.65), 80.7, Vector3.new(-1.9, 6.3, 10.0), "F", Vector3.new(-0.26, -0.96, -0.07)},
+        			{0.231, Vector3.new(12.69, 15.95, 116.00), 77.9, Vector3.new(-1.7, -3.5, 7.1), "F", Vector3.new(-0.18, -0.98, -0.06)},
+        			{0.267, Vector3.new(12.58, 15.71, 116.25), 101.3, Vector3.new(-0.7, -9.2, 8.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+        			{0.283, Vector3.new(12.84, 16.12, 116.43), 121.1, Vector3.new(-3.2, 29.9, 12.2), "L", Vector3.new(-0.14, -0.98, 0.10)},
+        			{0.317, Vector3.new(13.02, 16.92, 116.81), 177.4, Vector3.new(-0.0, 21.1, 9.8), "R", Vector3.new(-0.01, -0.98, 0.17)},
+        			{0.334, Vector3.new(13.02, 17.54, 116.98), -170.8, Vector3.new(-0.0, 35.7, 9.8), "J", Vector3.new(0.03, -0.98, 0.17)},
+        			{0.350, Vector3.new(13.04, 18.10, 117.12), -164.1, Vector3.new(1.9, 32.4, 8.4), "F", Vector3.new(0.03, -0.98, 0.17)},
+        			{0.400, Vector3.new(13.29, 19.45, 117.43), -172.4, Vector3.new(7.7, 22.6, 4.2), "F", Vector3.new(-0.00, -0.98, 0.18)},
+        			{0.448, Vector3.new(13.81, 20.32, 117.58), 158.3, Vector3.new(9.9, 12.8, 2.5), "F", Vector3.new(-0.15, -0.95, 0.26)},
+        			{0.499, Vector3.new(14.11, 20.70, 117.70), 128.6, Vector3.new(2.8, 3.0, 2.5), "F", Vector3.new(-0.49, -0.82, 0.30)},
+        			{0.517, Vector3.new(14.14, 20.71, 117.75), 121.2, Vector3.new(1.8, -0.3, 2.9), "F", Vector3.new(-0.63, -0.73, 0.28)},
+        			{0.552, Vector3.new(14.12, 20.55, 117.86), 112.9, Vector3.new(-1.6, -7.6, 3.0), "F", Vector3.new(-0.81, -0.55, 0.21)},
+        			{0.600, Vector3.new(14.00, 21.97, 117.89), 101.5, Vector3.new(-3.3, 27.0, 0.7), "F", Vector3.new(-0.88, -0.44, 0.18)},
+        			{0.651, Vector3.new(13.94, 22.83, 117.96), 96.8, Vector3.new(-0.2, 2.7, 0.2), "C", Vector3.new(-0.92, -0.38, 0.11)},
+        			{0.667, Vector3.new(13.91, 22.84, 117.96), 94.6, Vector3.new(-2.6, -0.5, 0.3), "R", Vector3.new(-0.93, -0.36, 0.07)},
+        			{0.684, Vector3.new(13.86, 22.80, 117.97), 93.2, Vector3.new(-3.4, -3.8, 0.3), "F", Vector3.new(-0.93, -0.35, 0.05)},
+        			{0.700, Vector3.new(13.83, 22.82, 117.97), 92.2, Vector3.new(-1.0, 2.3, 0.1), "C", Vector3.new(-0.94, -0.35, 0.04)},
+        			{0.749, Vector3.new(13.83, 22.94, 117.97), 92.0, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.94, -0.34, 0.03)},
+        			{0.800, Vector3.new(13.83, 23.06, 117.97), 93.6, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.94, -0.34, 0.06)},
+        			{0.849, Vector3.new(13.83, 23.18, 117.97), 106.9, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.90, -0.34, 0.27)},
+        			{0.882, Vector3.new(13.90, 23.88, 117.99), 141.8, Vector3.new(-2.2, 37.2, 1.3), "R", Vector3.new(-0.60, -0.28, 0.75)},
+        			{0.933, Vector3.new(13.83, 24.80, 118.12), 160.1, Vector3.new(-1.0, 6.8, 3.1), "R", Vector3.new(-0.34, -0.18, 0.93)},
+        			{0.985, Vector3.new(13.76, 25.00, 118.26), 135.7, Vector3.new(-1.7, 0.9, 2.3), "R", Vector3.new(-0.69, -0.11, 0.72)},
+        			{1.032, Vector3.new(13.66, 25.09, 118.35), 124.1, Vector3.new(-2.1, 2.2, 1.5), "R", Vector3.new(-0.83, -0.07, 0.56)},
+        			{1.083, Vector3.new(13.66, 25.17, 118.35), 125.4, Vector3.new(-0.0, 0.6, 0.0), "R", Vector3.new(-0.81, -0.06, 0.58)},
+        			{1.118, Vector3.new(13.66, 25.18, 118.35), 125.8, Vector3.new(-0.0, 0.2, 0.0), "R", Vector3.new(-0.81, -0.06, 0.58)},
+        		}
+        	},
+        	{
+        		id = "Motion4",
+        		displayName = "الحركة الرابعة",
+        		refAnchorPos = Vector3.new(-8.10, 8.45, 105.50),
+        		refStandPos = Vector3.new(-9.02, 8.70, 105.73),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		findAnchor = FindAnchorPart4,
+        		frames = {
+        			{0.000, Vector3.new(-9.02, 11.70, 105.73), -178.4, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.02, -0.63, 0.78)},
+        			{0.050, Vector3.new(-9.04, 11.70, 105.09), -176.5, Vector3.new(-0.8, 0.0, -17.0), "R", Vector3.new(0.05, -0.63, 0.78)},
+        			{0.099, Vector3.new(-9.10, 11.70, 104.24), -176.0, Vector3.new(-1.2, 0.0, -17.0), "R", Vector3.new(0.05, -0.61, 0.79)},
+        			{0.133, Vector3.new(-9.14, 11.70, 103.68), -177.2, Vector3.new(-1.0, 0.0, -17.0), "R", Vector3.new(0.04, -0.57, 0.82)},
+        			{0.152, Vector3.new(-9.16, 12.46, 103.32), -177.9, Vector3.new(-1.0, 34.9, -17.0), "J", Vector3.new(0.03, -0.55, 0.84)},
+        			{0.167, Vector3.new(-9.17, 12.88, 103.11), 178.1, Vector3.new(-0.6, 32.4, -17.0), "F", Vector3.new(0.02, -0.53, 0.85)},
+        			{0.199, Vector3.new(-9.18, 13.94, 102.47), 171.9, Vector3.new(-0.4, 25.1, -17.0), "F", Vector3.new(0.02, -0.52, 0.86)},
+        			{0.216, Vector3.new(-9.19, 14.32, 102.21), 179.0, Vector3.new(-0.4, 21.8, -14.6), "F", Vector3.new(0.02, -0.51, 0.86)},
+        			{0.264, Vector3.new(-9.20, 15.10, 101.71), -178.5, Vector3.new(-0.2, 12.8, -8.1), "F", Vector3.new(0.02, -0.51, 0.86)},
+        			{0.283, Vector3.new(-9.21, 15.28, 101.60), -178.3, Vector3.new(-0.1, 9.5, -5.7), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.301, Vector3.new(-9.21, 15.40, 101.53), -178.3, Vector3.new(-0.1, 6.3, -3.3), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.349, Vector3.new(-9.20, 16.94, 101.72), -178.3, Vector3.new(0.2, 26.2, 7.1), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.398, Vector3.new(-9.19, 17.98, 102.27), -178.3, Vector3.new(0.4, 16.4, 14.3), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.415, Vector3.new(-9.18, 18.22, 102.54), -178.3, Vector3.new(0.5, 13.1, 16.7), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.431, Vector3.new(-9.17, 18.40, 102.82), -178.3, Vector3.new(0.5, 9.8, 17.0), "F", Vector3.new(0.03, -0.51, 0.86)},
+        			{0.469, Vector3.new(-9.15, 18.62, 103.34), -178.7, Vector3.new(0.4, 2.5, 11.6), "F", Vector3.new(0.02, -0.51, 0.86)},
+        			{0.500, Vector3.new(-9.26, 18.67, 103.48), 160.4, Vector3.new(-5.0, -0.7, -1.1), "F", Vector3.new(-0.31, -0.49, 0.82)},
+        			{0.520, Vector3.new(-9.27, 19.29, 103.36), 136.2, Vector3.new(1.5, 43.0, -9.8), "L", Vector3.new(-0.57, -0.54, 0.61)},
+        			{0.552, Vector3.new(-8.96, 20.30, 102.97), 156.5, Vector3.new(10.1, 24.2, -11.0), "R", Vector3.new(-0.33, -0.54, 0.77)},
+        			{0.584, Vector3.new(-8.66, 21.06, 102.64), 175.6, Vector3.new(6.5, 16.8, -7.1), "R", Vector3.new(-0.07, -0.54, 0.84)},
+        			{0.603, Vector3.new(-8.58, 21.52, 102.55), 179.5, Vector3.new(6.5, 36.5, -7.1), "J", Vector3.new(-0.01, -0.54, 0.84)},
+        			{0.615, Vector3.new(-8.49, 22.10, 102.46), -179.1, Vector3.new(4.9, 33.3, -5.3), "F", Vector3.new(0.01, -0.54, 0.84)},
+        			{0.664, Vector3.new(-8.38, 23.50, 102.33), -178.9, Vector3.new(0.2, 23.4, -0.2), "F", Vector3.new(0.02, -0.54, 0.84)},
+        			{0.686, Vector3.new(-8.37, 23.85, 102.35), -178.9, Vector3.new(0.1, 20.2, 2.2), "F", Vector3.new(0.02, -0.54, 0.84)},
+        			{0.732, Vector3.new(-8.37, 24.64, 102.53), -176.5, Vector3.new(0.1, 9.5, 3.4), "F", Vector3.new(0.05, -0.53, 0.85)},
+        			{0.781, Vector3.new(-8.36, 24.85, 102.69), -174.8, Vector3.new(0.3, 0.6, 3.4), "F", Vector3.new(0.08, -0.53, 0.85)},
+        			{0.816, Vector3.new(-8.35, 24.99, 102.80), -175.1, Vector3.new(0.2, 9.3, 2.4), "L", Vector3.new(0.07, -0.53, 0.84)},
+        			{0.849, Vector3.new(-8.34, 25.22, 102.88), -175.2, Vector3.new(0.2, 5.1, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{0.898, Vector3.new(-8.33, 25.39, 102.99), -175.2, Vector3.new(0.2, 2.8, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{0.948, Vector3.new(-8.32, 25.52, 103.11), -175.2, Vector3.new(0.2, 2.4, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{0.965, Vector3.new(-8.32, 25.57, 103.15), -175.2, Vector3.new(0.2, 2.4, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.014, Vector3.new(-8.32, 25.65, 103.15), -175.0, Vector3.new(0.0, 0.8, 0.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.049, Vector3.new(-8.32, 25.66, 103.15), -175.0, Vector3.new(0.0, 0.2, 0.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        		}
+        	},
+        	{
+        		id = "Motion5",
+        		displayName = "الحركة الخامسة",
+        		refAnchorPos = Vector3.new(-51.60, 4.70, 139.50),
+        		refStandPos = Vector3.new(-48.23, 5.20, 111.39),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		findAnchor = FindAnchorFloor5,
+        		frames = {
+        			{0.000, Vector3.new(-48.23, 8.20, 111.39), -4.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.06, -0.60, -0.80)},
+        			{0.035, Vector3.new(-48.23, 8.20, 111.39), -4.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.06, -0.60, -0.80)},
+        			{0.085, Vector3.new(-48.18, 8.20, 110.67), -4.1, Vector3.new(1.2, 0.0, -17.0), "R", Vector3.new(0.06, -0.60, -0.80)},
+        			{0.134, Vector3.new(-48.13, 8.20, 109.90), -4.1, Vector3.new(1.2, 0.0, -17.0), "R", Vector3.new(0.06, -0.60, -0.80)},
+        			{0.171, Vector3.new(-48.08, 8.20, 109.33), -4.0, Vector3.new(1.2, 0.0, -17.0), "R", Vector3.new(0.06, -0.60, -0.80)},
+        			{0.187, Vector3.new(-48.06, 8.20, 108.98), -3.9, Vector3.new(1.2, 0.0, -17.0), "R", Vector3.new(0.05, -0.60, -0.80)},
+        			{0.235, Vector3.new(-48.00, 8.20, 108.13), -3.5, Vector3.new(1.1, 0.0, -17.0), "R", Vector3.new(0.05, -0.61, -0.79)},
+        			{0.284, Vector3.new(-47.94, 8.20, 107.50), 2.2, Vector3.new(0.0, 0.4, 3.8), "R", Vector3.new(0.04, -0.62, -0.78)},
+        			{0.302, Vector3.new(-47.94, 8.42, 107.51), -3.5, Vector3.new(0.0, 11.8, 0.0), "C", Vector3.new(0.03, -0.63, -0.78)},
+        			{0.350, Vector3.new(-47.94, 8.97, 107.51), -1.8, Vector3.new(0.0, 11.9, 0.0), "C", Vector3.new(0.02, -0.66, -0.76)},
+        			{0.401, Vector3.new(-47.94, 9.56, 107.51), -0.7, Vector3.new(0.0, 11.9, 0.0), "C", Vector3.new(0.01, -0.69, -0.72)},
+        			{0.450, Vector3.new(-47.94, 10.16, 107.51), 2.9, Vector3.new(0.0, 11.9, 0.0), "C", Vector3.new(-0.03, -0.75, -0.66)},
+        			{0.468, Vector3.new(-47.94, 10.32, 107.48), 5.6, Vector3.new(-0.1, 8.6, -2.4), "R", Vector3.new(-0.06, -0.77, -0.63)},
+        			{0.487, Vector3.new(-47.96, 10.89, 107.28), 10.3, Vector3.new(-1.5, 27.4, -15.1), "R", Vector3.new(-0.11, -0.80, -0.59)},
+        			{0.535, Vector3.new(-47.69, 11.54, 106.58), 40.6, Vector3.new(4.8, 6.3, -16.3), "R", Vector3.new(-0.33, -0.86, -0.39)},
+        			{0.585, Vector3.new(-47.26, 11.67, 105.87), 93.4, Vector3.new(5.4, 1.0, -16.1), "R", Vector3.new(-0.58, -0.82, 0.02)},
+        			{0.621, Vector3.new(-47.31, 11.69, 105.32), 136.7, Vector3.new(-6.4, 0.3, -15.6), "R", Vector3.new(-0.49, -0.72, 0.50)},
+        			{0.654, Vector3.new(-47.39, 11.70, 104.77), 170.8, Vector3.new(-5.9, 0.1, -15.8), "R", Vector3.new(-0.14, -0.58, 0.81)},
+        			{0.686, Vector3.new(-47.36, 11.70, 104.22), 172.9, Vector3.new(2.1, 0.0, -16.9), "R", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.703, Vector3.new(-47.32, 12.31, 103.94), 172.9, Vector3.new(2.1, 35.7, -16.9), "J", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.718, Vector3.new(-47.29, 12.88, 103.66), 178.1, Vector3.new(2.1, 32.4, -16.9), "F", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.767, Vector3.new(-47.18, 14.23, 102.81), -179.5, Vector3.new(2.1, 22.6, -16.9), "F", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.784, Vector3.new(-47.15, 14.58, 102.53), -179.5, Vector3.new(2.1, 19.4, -16.9), "F", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.817, Vector3.new(-47.08, 15.10, 101.97), -179.5, Vector3.new(2.1, 12.8, -16.9), "F", Vector3.new(-0.11, -0.54, 0.84)},
+        			{0.869, Vector3.new(-47.00, 15.47, 101.32), 172.9, Vector3.new(1.2, 3.0, -9.8), "F", Vector3.new(-0.10, -0.53, 0.84)},
+        			{0.887, Vector3.new(-47.00, 16.04, 101.32), 173.0, Vector3.new(0.0, 32.7, 0.0), "F", Vector3.new(-0.10, -0.53, 0.84)},
+        			{0.934, Vector3.new(-47.02, 17.50, 101.54), 174.4, Vector3.new(-0.9, 22.1, 7.7), "F", Vector3.new(-0.08, -0.54, 0.84)},
+        			{0.985, Vector3.new(-47.08, 18.34, 102.12), 176.8, Vector3.new(-1.2, 12.3, 14.8), "F", Vector3.new(-0.05, -0.54, 0.84)},
+        			{1.018, Vector3.new(-47.10, 18.60, 102.60), 178.6, Vector3.new(-0.6, 6.6, 17.0), "F", Vector3.new(-0.02, -0.53, 0.85)},
+        			{1.052, Vector3.new(-47.11, 18.70, 103.17), 178.9, Vector3.new(-0.2, 0.0, 17.0), "F", Vector3.new(-0.02, -0.52, 0.86)},
+        			{1.086, Vector3.new(-47.12, 19.28, 103.56), 162.6, Vector3.new(-0.0, 42.7, 3.7), "L", Vector3.new(-0.26, -0.46, 0.85)},
+        			{1.119, Vector3.new(-46.97, 20.24, 103.19), 136.7, Vector3.new(10.4, 17.7, -12.5), "R", Vector3.new(-0.58, -0.52, 0.62)},
+        			{1.168, Vector3.new(-46.40, 20.86, 102.56), 173.4, Vector3.new(11.3, 7.9, -12.7), "R", Vector3.new(-0.10, -0.52, 0.85)},
+        			{1.186, Vector3.new(-46.22, 20.96, 102.35), 178.9, Vector3.new(11.3, 4.6, -12.7), "R", Vector3.new(-0.02, -0.52, 0.85)},
+        			{1.206, Vector3.new(-46.03, 21.57, 102.14), -178.1, Vector3.new(11.3, 35.7, -12.7), "J", Vector3.new(0.03, -0.53, 0.85)},
+        			{1.218, Vector3.new(-45.85, 22.13, 101.94), -177.6, Vector3.new(9.7, 32.4, -10.9), "F", Vector3.new(0.04, -0.53, 0.85)},
+        			{1.267, Vector3.new(-45.50, 23.49, 101.54), -177.5, Vector3.new(5.0, 22.6, -5.6), "F", Vector3.new(0.04, -0.53, 0.84)},
+        			{1.319, Vector3.new(-45.27, 24.41, 101.46), -175.8, Vector3.new(3.6, 12.0, 2.1), "F", Vector3.new(0.06, -0.53, 0.84)},
+        			{1.368, Vector3.new(-45.13, 24.73, 101.72), -175.4, Vector3.new(2.6, 3.0, 8.5), "F", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.418, Vector3.new(-45.03, 24.62, 102.34), -175.4, Vector3.new(1.6, -6.8, 15.6), "F", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.469, Vector3.new(-44.96, 24.57, 103.10), -174.3, Vector3.new(0.7, 24.6, 9.2), "L", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.502, Vector3.new(-44.93, 25.39, 103.53), -175.0, Vector3.new(1.0, 16.5, 12.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.551, Vector3.new(-44.89, 25.93, 104.08), -175.5, Vector3.new(0.9, 10.9, 12.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.601, Vector3.new(-44.88, 26.21, 104.18), -175.5, Vector3.new(0.0, 2.9, 0.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{1.637, Vector3.new(-44.88, 26.27, 104.18), -175.9, Vector3.new(0.0, 0.9, 0.0), "R", Vector3.new(0.06, -0.53, 0.84)},
+        			{1.684, Vector3.new(-44.88, 26.29, 104.18), -176.6, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(0.05, -0.53, 0.84)},
+        		}
+        	}
+        }
+
+        local function CancelMotionReplay()
+            if not isMotionReplaying then return end
+            isMotionReplaying = false
+            motionReplayToken = motionReplayToken + 1
+
+            local char = Player.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Parent then
+                hum.AutoRotate = savedMotionAutoRotate
+            end
+        end
+
+        local function ClearAllMotionSpots()
+            for _, spot in ipairs(activeMotionSpots) do
+                if spot.discPart then pcall(function() spot.discPart:Destroy() end) end
+                if spot.bb then pcall(function() spot.bb:Destroy() end) end
+            end
+            activeMotionSpots = {}
+            activeMotionStandSpot = nil
+        end
+
+        local function ApplyMotionCirclesVisibility()
+            for _, spot in ipairs(activeMotionSpots) do
+                if hideMotionCircles then
+                    spot.isVisible = false
+                    if spot.discPart and spot.discPart.Parent then
+                        spot.discPart.Transparency = 1
+                    end
+                    if spot.bb and spot.bb.Parent then
+                        spot.bb.Enabled = false
+                    end
+                end
+            end
+        end
+
+        local function CreateAllMotionSpots()
+            ClearAllMotionSpots()
+            if not homesteadMotionsEnabled then return end
+
+            local root = GetActiveMapRoot()
+            local isHomesteadName = string.find(root.Name:lower(), "homestead", 1, true) ~= nil
+
+            for _, motion in ipairs(HOMESTEAD_MOTIONS) do
+                local anchorPart = motion.findAnchor(root, motion.refAnchorPos)
+                if anchorPart or isHomesteadName then
+                    local anchorPos = anchorPart and anchorPart.Position or motion.refAnchorPos
+                    local mapDelta = anchorPos - motion.refAnchorPos
+                    local standOffset = motion.refStandPos - motion.refAnchorPos
+                    local standPos = anchorPos + standOffset
+
+                    local disc = Instance.new("Part")
+                    disc.Name = "GhostSpot_" .. motion.id
+                    disc.Shape = Enum.PartType.Cylinder
+                    disc.Size = Vector3.new(0.14, 1.55, 1.55)
+                    disc.CFrame = CFrame.new(standPos + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90))
+                    disc.Anchored = true
+                    disc.CanCollide = false
+                    disc.CanQuery = false
+                    disc.CanTouch = false
+                    disc.CastShadow = false
+                    disc.Material = Enum.Material.Neon
+                    disc.Color = MOTION_COLOR_RED
+                    disc.Transparency = 1
+                    disc.Parent = workspace
+
+                    local bb = Instance.new("BillboardGui")
+                    bb.Name = "GhostSpotDot_" .. motion.id
+                    bb.Adornee = disc
+                    bb.Size = UDim2.new(0, 34, 0, 34)
+                    bb.StudsOffset = Vector3.new(0, 0.9, 0)
+                    bb.AlwaysOnTop = true
+                    bb.MaxDistance = 14
+                    bb.LightInfluence = 0
+                    bb.Enabled = false
+                    bb.Parent = MotionDotsFolder
+
+                    local dot = Instance.new("Frame")
+                    dot.Size = UDim2.new(0, 22, 0, 22)
+                    dot.Position = UDim2.new(0.5, 0, 0.5, 0)
+                    dot.AnchorPoint = Vector2.new(0.5, 0.5)
+                    dot.BackgroundColor3 = MOTION_COLOR_RED
+                    dot.BorderSizePixel = 0
+                    dot.Parent = bb
+                    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+                    local dotStroke = Instance.new("UIStroke", dot)
+                    dotStroke.Color = Color3.fromRGB(0, 0, 0)
+                    dotStroke.Thickness = 2
+
+                    local dotText = Instance.new("TextLabel")
+                    dotText.Size = UDim2.new(1, 0, 1, 0)
+                    dotText.BackgroundTransparency = 1
+                    dotText.Text = ""
+                    dotText.TextColor3 = Color3.fromRGB(10, 15, 25)
+                    dotText.Font = Enum.Font.GothamBold
+                    dotText.TextSize = 12
+                    dotText.Parent = dot
+
+                    table.insert(activeMotionSpots, {
+                        motion = motion,
+                        anchorPart = anchorPart,
+                        mapDelta = mapDelta,
+                        standPos = standPos,
+                        discPart = disc,
+                        bb = bb,
+                        dot = dot,
+                        label = dotText,
+                        isVisible = false,
+                        isOnSpot = false
+                    })
+                end
+            end
+        end
+
+        local function LerpMotionAngleDeg(a, b, alpha)
+            local diff = ((b - a + 180) % 360) - 180
+            return a + diff * alpha
+        end
+
+        local function PlayHomesteadMotion(spot)
+            if not homesteadMotionsEnabled or isMotionReplaying or not spot then return end
+
+            local char = Player.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not hrp or not hum or hum.Health <= 0 then return end
+
+            isMotionReplaying = true
+            motionReplayToken = motionReplayToken + 1
+            local myToken = motionReplayToken
+
+            local motion = spot.motion
+            local frames = motion.frames
+            local delta = spot.mapDelta
+            local totalTime = frames[#frames][1]
+
+            savedMotionAutoRotate = hum.AutoRotate
+
+            task.spawn(function()
+                local completedNaturally = false
+
+                pcall(function()
+                    hum.AutoRotate = false
+                    local cam = workspace.CurrentCamera
+                    local isFirstPerson = cam and (cam.CFrame.Position - hrp.Position).Magnitude < 3.0
+
+                    local startClock = os.clock()
+                    local lastTriggeredIdx = 0
+                    local idx = 1
+
+                    while homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and hrp.Parent and hum.Parent and hum.Health > 0 do
+                        local elapsed = os.clock() - startClock
+                        if elapsed >= totalTime then
+                            completedNaturally = true
+                            break
+                        end
+
+                        while idx < (#frames - 1) and elapsed >= frames[idx + 1][1] do
+                            idx = idx + 1
+                        end
+
+                        local f1 = frames[idx]
+                        local f2 = frames[idx + 1]
+                        local span = math.max(0.001, f2[1] - f1[1])
+                        local alpha = math.clamp((elapsed - f1[1]) / span, 0, 1)
+
+                        local pos = f1[2]:Lerp(f2[2], alpha) + delta
+                        local yaw = LerpMotionAngleDeg(f1[3], f2[3], alpha)
+                        local vel = f1[4]:Lerp(f2[4], alpha)
+                        local camLook = f1[6]:Lerp(f2[6], alpha)
+
+                        hrp.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(yaw), 0)
+                        hrp.AssemblyLinearVelocity = vel
+
+                        if idx ~= lastTriggeredIdx then
+                            lastTriggeredIdx = idx
+                            if f1[5] == "J" then
+                                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                            end
+                        end
+
+                        if isFirstPerson and cam and camLook.Magnitude > 0.01 then
+                            local camPos = cam.CFrame.Position
+                            cam.CFrame = CFrame.lookAt(camPos, camPos + camLook.Unit)
+                        end
+
+                        RunService.Heartbeat:Wait()
+                    end
+
+                    if completedNaturally and homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and hrp.Parent and hum.Parent then
+                        local lastF = frames[#frames]
+                        hrp.CFrame = CFrame.new(lastF[2] + delta) * CFrame.Angles(0, math.rad(lastF[3]), 0)
+                        hrp.AssemblyLinearVelocity = motion.stopVelocityAtEnd and Vector3.zero or lastF[4]
+                    end
+                end)
+
+                if motionReplayToken == myToken then
+                    if hum and hum.Parent then
+                        hum.AutoRotate = savedMotionAutoRotate
+                    end
+                    isMotionReplaying = false
+                end
+            end)
+        end
+
+        -- مراقبة القرب (7 ستود) والوقوف على النقاط حتى لو الدوائر مخفية
+        table.insert(GlobalConnections, RunService.Heartbeat:Connect(function()
+            if not homesteadMotionsEnabled or #activeMotionSpots == 0 then
+                activeMotionStandSpot = nil
+                return
+            end
+
+            local char = Player.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not hrp or not hum or hum.Health <= 0 then
+                activeMotionStandSpot = nil
+                for _, spot in ipairs(activeMotionSpots) do
+                    if spot.isVisible then
+                        spot.isVisible = false
+                        if spot.discPart then spot.discPart.Transparency = 1 end
+                        if spot.bb then spot.bb.Enabled = false end
+                    end
+                    spot.isOnSpot = false
+                end
+                return
+            end
+
+            local newStandSpot = nil
+
+            for _, spot in ipairs(activeMotionSpots) do
+                if spot.discPart and spot.discPart.Parent and spot.bb and spot.bb.Parent then
+                    local dx = hrp.Position.X - spot.standPos.X
+                    local dz = hrp.Position.Z - spot.standPos.Z
+                    local distXZ = math.sqrt(dx * dx + dz * dz)
+                    local dy = hrp.Position.Y - spot.standPos.Y
+
+                    -- الظهور البصري للدائرة والنقطة (يتوقف عند تفعيل "اختفاء")
+                    local inShowRange = (not isMotionReplaying) and (distXZ <= MOTION_SHOW_DISTANCE) and (dy >= -4.5 and dy <= 8.0)
+                    local shouldShow = inShowRange and (not hideMotionCircles)
+                    if shouldShow ~= spot.isVisible then
+                        spot.isVisible = shouldShow
+                        spot.discPart.Transparency = shouldShow and 0.15 or 1
+                        spot.bb.Enabled = shouldShow
+                    end
+
+                    -- فحص الوقوف على النقطة يعمل دائماً حتى لو الدوائر مخفية (طالما الخيار ON)
+                    local standing = (not isMotionReplaying) and (distXZ <= spot.motion.standRadiusXZ) and (dy >= 1.5 and dy <= 5.0)
+                    if standing ~= spot.isOnSpot then
+                        spot.isOnSpot = standing
+                        local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
+                        spot.discPart.Color = col
+                        spot.dot.BackgroundColor3 = col
+                        spot.label.Text = standing and "X" or ""
+                    end
+
+                    if standing then
+                        newStandSpot = spot
+                    end
+                end
+            end
+
+            activeMotionStandSpot = newStandSpot
+        end))
+
+        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
+            if not homesteadMotionsEnabled or gameProcessed or UIS:GetFocusedTextBox() then return end
+            if input.KeyCode == MOTION_TRIGGER_KEY then
+                if isMotionReplaying then
+                    CancelMotionReplay()
+                elseif activeMotionStandSpot then
+                    PlayHomesteadMotion(activeMotionStandSpot)
+                end
+            end
+        end))
+
+        local motionCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
+        if motionCurrentMapObj and motionCurrentMapObj:IsA("ObjectValue") then
+            table.insert(GlobalConnections, motionCurrentMapObj.Changed:Connect(function()
+                CancelMotionReplay()
+                ClearAllMotionSpots()
+                if homesteadMotionsEnabled then
+                    task.delay(0.8, function()
+                        if homesteadMotionsEnabled then
+                            CreateAllMotionSpots()
+                        end
+                    end)
+                end
+            end))
+        end
+
+        local HomesteadMotionsCard = CreateToggleCard(
+            ContentFrame_Scripts,
+            "حركات Homestead [X]",
+            "يشغّل الـ 5 حركات المسجلة (تظهر الدوائر عند 7 ستود و X تشغيل/إيقاف).",
+            function(state)
+                homesteadMotionsEnabled = state
+                if state then
+                    CreateAllMotionSpots()
+                else
+                    CancelMotionReplay()
+                    ClearAllMotionSpots()
+                end
+            end,
+            nil,
+            76
+        )
+
+        -- زر (اختفاء / ظهور) داخل نفس المربع لإخفاء الدوائر مع بقاء زر X شغال في أماكنها
+        local HideCirclesBtn = Instance.new("TextButton")
+        HideCirclesBtn.Name = "HideCirclesBtn"
+        HideCirclesBtn.Size = UDim2.new(0, 68, 0, 24)
+        HideCirclesBtn.Position = UDim2.new(0, 108, 0.5, -12)
+        HideCirclesBtn.BackgroundColor3 = Color3.fromRGB(24, 38, 66)
+        HideCirclesBtn.Text = "اختفاء"
+        HideCirclesBtn.TextColor3 = accentColor
+        HideCirclesBtn.Font = Enum.Font.GothamBold
+        HideCirclesBtn.TextSize = 11
+        HideCirclesBtn.AutoButtonColor = false
+        HideCirclesBtn.Active = true
+        HideCirclesBtn.ZIndex = 15
+        HideCirclesBtn.Parent = HomesteadMotionsCard
+        Instance.new("UICorner", HideCirclesBtn).CornerRadius = UDim.new(0, 6)
+
+        local HideCirclesStroke = Instance.new("UIStroke")
+        HideCirclesStroke.Color = accentColor
+        HideCirclesStroke.Transparency = 0.45
+        HideCirclesStroke.Thickness = 1
+        HideCirclesStroke.Parent = HideCirclesBtn
+
+        HideCirclesBtn.MouseEnter:Connect(function()
+            pcall(function()
+                local hoverBg = hideMotionCircles and Color3.fromRGB(82, 62, 24) or Color3.fromRGB(32, 54, 92)
+                TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = hoverBg}):Play()
+            end)
+        end)
+        HideCirclesBtn.MouseLeave:Connect(function()
+            pcall(function()
+                local baseBg = hideMotionCircles and Color3.fromRGB(62, 46, 18) or Color3.fromRGB(24, 38, 66)
+                TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = baseBg}):Play()
+            end)
+        end)
+
+        HideCirclesBtn.MouseButton1Click:Connect(function()
+            hideMotionCircles = not hideMotionCircles
+            if hideMotionCircles then
+                HideCirclesBtn.Text = "ظهور"
+                pcall(function()
+                    TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(62, 46, 18), TextColor3 = goldColor}):Play()
+                    TS:Create(HideCirclesStroke, tweenInfoFast, {Color = goldColor}):Play()
+                end)
+                ApplyMotionCirclesVisibility()
+            else
+                HideCirclesBtn.Text = "اختفاء"
+                pcall(function()
+                    TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(24, 38, 66), TextColor3 = accentColor}):Play()
+                    TS:Create(HideCirclesStroke, tweenInfoFast, {Color = accentColor}):Play()
+                end)
             end
         end)
 
@@ -2671,9 +3655,12 @@ local success, err = pcall(function()
             autoHammerEnabled = false
             autoEEnabled = false
             doorStatusEnabled = false
+            homesteadMotionsEnabled = false
             StopHoldingHammer()
             StopHoldingE(true)
             ClearAllDoorDots()
+            CancelMotionReplay()
+            ClearAllMotionSpots()
 
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
@@ -2728,5 +3715,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V18 Loaded Successfully!")
+    print("Ghost Hub V19 Loaded Successfully!")
 end
