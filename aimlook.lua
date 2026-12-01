@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 5 Motions [X]
--- VERSION: V19 (PRO MODERN UI + ALL INTEGRATED TOOLS + HOMESTEAD MOTIONS)
+-- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 7 Motions [X] (Zero-Lag + Numbered 1-7)
+-- VERSION: V21 (ZERO-LAG MOTIONS + NUMBERED SPOTS 1-7)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -1486,10 +1486,12 @@ local success, err = pcall(function()
         end)
 
         -- =========================================================
-        -- [ نظام حركات Homestead المسجلة (5 حركات + X تشغيل/إيقاف + زر اختفاء/ظهور) ]
+        -- [ نظام حركات Homestead المسجلة (بدون لاج + أرقام 1-7 + زر اختفاء/ظهور) ]
         -- =========================================================
         local MOTION_TRIGGER_KEY = Enum.KeyCode.X
         local MOTION_SHOW_DISTANCE = 7.0
+        local MOTION_SHOW_DIST_SQ = MOTION_SHOW_DISTANCE * MOTION_SHOW_DISTANCE
+        local MOTION_CHECK_INTERVAL = 0.08 -- فحص خفيف جداً (~12 مرة/ثانية بدل 60-240 مرة لمنع أي لاج)
         local MOTION_COLOR_RED = Color3.fromRGB(255, 55, 55)
         local MOTION_COLOR_GREEN = Color3.fromRGB(45, 235, 110)
 
@@ -1497,108 +1499,59 @@ local success, err = pcall(function()
         local hideMotionCircles = false
         local isMotionReplaying = false
         local motionReplayToken = 0
+        local motionMonitorToken = 0
+        local motionScanToken = 0
         local savedMotionAutoRotate = true
         local activeMotionStandSpot = nil
         local activeMotionSpots = {}
+
+        local cachedMotionChar = nil
+        local cachedMotionHrp = nil
+        local cachedMotionHum = nil
 
         local MotionDotsFolder = Instance.new("Folder")
         MotionDotsFolder.Name = "GhostMotionDots"
         MotionDotsFolder.Parent = ScreenGui
 
-        local function FindHomesteadCouch(root, refPos)
-        	local bestPart, bestDist = nil, math.huge
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("BasePart") and d.Material == Enum.Material.Fabric then
-        			local s, c = d.Size, d.Color
-        			if math.abs(s.X - 1.0) <= 0.35 and math.abs(s.Y - 5.0) <= 0.6 and math.abs(s.Z - 10.0) <= 0.8 and (c.B > c.R * 1.3 and c.B > 0.35) then
-        				local dist = (d.Position - refPos).Magnitude
-        				if dist < bestDist then
-        					bestDist = dist
-        					bestPart = d
-        				end
-        			end
-        		end
-        	end
-        	return bestPart
+        -- دوال مطابقة فورية لقطعة واحدة فقط (O(1) بدون تكرار GetDescendants)
+        local function MatchHomesteadCouch(d)
+            if d.Material ~= Enum.Material.Fabric then return false end
+            local s, c = d.Size, d.Color
+            return math.abs(s.X - 1.0) <= 0.35 and math.abs(s.Y - 5.0) <= 0.6 and math.abs(s.Z - 10.0) <= 0.8
+                and (c.B > c.R * 1.3 and c.B > 0.35)
         end
 
-        local function FindAnchorWedge(root, refPos)
-        	local bestPart, bestDist = nil, math.huge
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("BasePart") and (d:IsA("WedgePart") or d.Name == "Wedge") then
-        			local s = d.Size
-        			if math.abs(s.X - 1.0) <= 0.5 and math.abs(s.Y - 23.0) <= 1.5 and math.abs(s.Z - 17.0) <= 1.5 then
-        				local dist = (d.Position - refPos).Magnitude
-        				if dist < bestDist then
-        					bestDist = dist
-        					bestPart = d
-        				end
-        			end
-        		end
-        	end
-        	return bestPart
+        local function MatchAnchorWedge(d)
+            if not (d:IsA("WedgePart") or d.Name == "Wedge") then return false end
+            local s = d.Size
+            return math.abs(s.X - 1.0) <= 0.5 and math.abs(s.Y - 23.0) <= 1.5 and math.abs(s.Z - 17.0) <= 1.5
         end
 
-        local function FindAnchorBlock3(root, refPos)
-        	local bestPart, bestDist = nil, math.huge
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("BasePart") and not d:IsA("Terrain") then
-        			local s = d.Size
-        			if math.abs(s.X - 5.0) <= 0.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 5.0) <= 0.5 then
-        				local dist = (d.Position - refPos).Magnitude
-        				if dist < bestDist then
-        					bestDist = dist
-        					bestPart = d
-        				end
-        			end
-        		end
-        	end
-        	return bestPart
+        local function MatchAnchorBlock3(d)
+            local s = d.Size
+            return math.abs(s.X - 5.0) <= 0.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 5.0) <= 0.5
         end
 
-        local function FindAnchorPart4(root, refPos)
-        	local bestPart, bestDist = nil, math.huge
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("BasePart") and not d:IsA("Terrain") then
-        			local s = d.Size
-        			if math.abs(s.X - 10.0) <= 0.6 and math.abs(s.Y - 0.5) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5 then
-        				local dist = (d.Position - refPos).Magnitude
-        				if dist < bestDist then
-        					bestDist = dist
-        					bestPart = d
-        				end
-        			end
-        		end
-        	end
-        	return bestPart
+        local function MatchAnchorPart4(d)
+            local s = d.Size
+            return math.abs(s.X - 10.0) <= 0.6 and math.abs(s.Y - 0.5) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
         end
 
-        local function FindAnchorFloor5(root, refPos)
-        	local bestPart, bestDist = nil, math.huge
-        	for _, d in ipairs(root:GetDescendants()) do
-        		if d:IsA("BasePart") and not d:IsA("Terrain") then
-        			local s = d.Size
-        			if math.abs(s.X - 33.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 68.0) <= 2.0 then
-        				local dist = (d.Position - refPos).Magnitude
-        				if dist < bestDist then
-        					bestDist = dist
-        					bestPart = d
-        				end
-        			end
-        		end
-        	end
-        	return bestPart
+        local function MatchAnchorFloor5(d)
+            local s = d.Size
+            return math.abs(s.X - 33.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 68.0) <= 2.0
         end
 
         local HOMESTEAD_MOTIONS = {
         	{
+        		num = 1,
         		id = "AtticJump",
         		displayName = "حركة الأتيك",
         		refAnchorPos = Vector3.new(-58.14, 7.70, 127.01),
         		refStandPos = Vector3.new(-54.36, 10.20, 125.68),
         		standRadiusXZ = 1.75,
         		stopVelocityAtEnd = true,
-        		findAnchor = FindHomesteadCouch,
+        		matchPart = MatchHomesteadCouch,
         		frames = {
         			{0.000, Vector3.new(-54.36, 13.20, 125.68), -171.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.04, -0.96, 0.26)},
         			{0.020, Vector3.new(-54.36, 13.20, 125.68), -171.9, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.04, -0.96, 0.26)},
@@ -1633,13 +1586,14 @@ local success, err = pcall(function()
         		}
         	},
         	{
+        		num = 2,
         		id = "RoofMotion",
         		displayName = "حركة الروف",
         		refAnchorPos = Vector3.new(4.40, 30.66, 147.74),
         		refStandPos = Vector3.new(11.74, 33.94, 145.17),
         		standRadiusXZ = 1.85,
         		stopVelocityAtEnd = false,
-        		findAnchor = FindAnchorWedge,
+        		matchPart = MatchAnchorWedge,
         		frames = {
         			{0.000, Vector3.new(11.74, 36.94, 145.17), -86.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.55, -0.83, -0.03)},
         			{0.019, Vector3.new(11.74, 36.94, 145.17), -86.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.55, -0.83, -0.03)},
@@ -1959,13 +1913,14 @@ local success, err = pcall(function()
         		}
         	},
         	{
+        		num = 3,
         		id = "BarnClimbMotion",
         		displayName = "الحركة التالتة",
         		refAnchorPos = Vector3.new(13.40, 6.70, 114.00),
         		refStandPos = Vector3.new(12.73, 9.20, 114.29),
         		standRadiusXZ = 1.75,
         		stopVelocityAtEnd = true,
-        		findAnchor = FindAnchorBlock3,
+        		matchPart = MatchAnchorBlock3,
         		frames = {
         			{0.000, Vector3.new(12.73, 12.20, 114.29), 99.5, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.09)},
         			{0.017, Vector3.new(12.73, 12.20, 114.29), 97.6, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.07)},
@@ -2002,57 +1957,58 @@ local success, err = pcall(function()
         		}
         	},
         	{
+        		num = 4,
         		id = "Motion4",
         		displayName = "الحركة الرابعة",
         		refAnchorPos = Vector3.new(-8.10, 8.45, 105.50),
-        		refStandPos = Vector3.new(-9.02, 8.70, 105.73),
+        		refStandPos = Vector3.new(-8.03, 8.70, 105.15),
         		standRadiusXZ = 1.75,
         		stopVelocityAtEnd = true,
-        		findAnchor = FindAnchorPart4,
+        		matchPart = MatchAnchorPart4,
         		frames = {
-        			{0.000, Vector3.new(-9.02, 11.70, 105.73), -178.4, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.02, -0.63, 0.78)},
-        			{0.050, Vector3.new(-9.04, 11.70, 105.09), -176.5, Vector3.new(-0.8, 0.0, -17.0), "R", Vector3.new(0.05, -0.63, 0.78)},
-        			{0.099, Vector3.new(-9.10, 11.70, 104.24), -176.0, Vector3.new(-1.2, 0.0, -17.0), "R", Vector3.new(0.05, -0.61, 0.79)},
-        			{0.133, Vector3.new(-9.14, 11.70, 103.68), -177.2, Vector3.new(-1.0, 0.0, -17.0), "R", Vector3.new(0.04, -0.57, 0.82)},
-        			{0.152, Vector3.new(-9.16, 12.46, 103.32), -177.9, Vector3.new(-1.0, 34.9, -17.0), "J", Vector3.new(0.03, -0.55, 0.84)},
-        			{0.167, Vector3.new(-9.17, 12.88, 103.11), 178.1, Vector3.new(-0.6, 32.4, -17.0), "F", Vector3.new(0.02, -0.53, 0.85)},
-        			{0.199, Vector3.new(-9.18, 13.94, 102.47), 171.9, Vector3.new(-0.4, 25.1, -17.0), "F", Vector3.new(0.02, -0.52, 0.86)},
-        			{0.216, Vector3.new(-9.19, 14.32, 102.21), 179.0, Vector3.new(-0.4, 21.8, -14.6), "F", Vector3.new(0.02, -0.51, 0.86)},
-        			{0.264, Vector3.new(-9.20, 15.10, 101.71), -178.5, Vector3.new(-0.2, 12.8, -8.1), "F", Vector3.new(0.02, -0.51, 0.86)},
-        			{0.283, Vector3.new(-9.21, 15.28, 101.60), -178.3, Vector3.new(-0.1, 9.5, -5.7), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.301, Vector3.new(-9.21, 15.40, 101.53), -178.3, Vector3.new(-0.1, 6.3, -3.3), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.349, Vector3.new(-9.20, 16.94, 101.72), -178.3, Vector3.new(0.2, 26.2, 7.1), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.398, Vector3.new(-9.19, 17.98, 102.27), -178.3, Vector3.new(0.4, 16.4, 14.3), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.415, Vector3.new(-9.18, 18.22, 102.54), -178.3, Vector3.new(0.5, 13.1, 16.7), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.431, Vector3.new(-9.17, 18.40, 102.82), -178.3, Vector3.new(0.5, 9.8, 17.0), "F", Vector3.new(0.03, -0.51, 0.86)},
-        			{0.469, Vector3.new(-9.15, 18.62, 103.34), -178.7, Vector3.new(0.4, 2.5, 11.6), "F", Vector3.new(0.02, -0.51, 0.86)},
-        			{0.500, Vector3.new(-9.26, 18.67, 103.48), 160.4, Vector3.new(-5.0, -0.7, -1.1), "F", Vector3.new(-0.31, -0.49, 0.82)},
-        			{0.520, Vector3.new(-9.27, 19.29, 103.36), 136.2, Vector3.new(1.5, 43.0, -9.8), "L", Vector3.new(-0.57, -0.54, 0.61)},
-        			{0.552, Vector3.new(-8.96, 20.30, 102.97), 156.5, Vector3.new(10.1, 24.2, -11.0), "R", Vector3.new(-0.33, -0.54, 0.77)},
-        			{0.584, Vector3.new(-8.66, 21.06, 102.64), 175.6, Vector3.new(6.5, 16.8, -7.1), "R", Vector3.new(-0.07, -0.54, 0.84)},
-        			{0.603, Vector3.new(-8.58, 21.52, 102.55), 179.5, Vector3.new(6.5, 36.5, -7.1), "J", Vector3.new(-0.01, -0.54, 0.84)},
-        			{0.615, Vector3.new(-8.49, 22.10, 102.46), -179.1, Vector3.new(4.9, 33.3, -5.3), "F", Vector3.new(0.01, -0.54, 0.84)},
-        			{0.664, Vector3.new(-8.38, 23.50, 102.33), -178.9, Vector3.new(0.2, 23.4, -0.2), "F", Vector3.new(0.02, -0.54, 0.84)},
-        			{0.686, Vector3.new(-8.37, 23.85, 102.35), -178.9, Vector3.new(0.1, 20.2, 2.2), "F", Vector3.new(0.02, -0.54, 0.84)},
-        			{0.732, Vector3.new(-8.37, 24.64, 102.53), -176.5, Vector3.new(0.1, 9.5, 3.4), "F", Vector3.new(0.05, -0.53, 0.85)},
-        			{0.781, Vector3.new(-8.36, 24.85, 102.69), -174.8, Vector3.new(0.3, 0.6, 3.4), "F", Vector3.new(0.08, -0.53, 0.85)},
-        			{0.816, Vector3.new(-8.35, 24.99, 102.80), -175.1, Vector3.new(0.2, 9.3, 2.4), "L", Vector3.new(0.07, -0.53, 0.84)},
-        			{0.849, Vector3.new(-8.34, 25.22, 102.88), -175.2, Vector3.new(0.2, 5.1, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
-        			{0.898, Vector3.new(-8.33, 25.39, 102.99), -175.2, Vector3.new(0.2, 2.8, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
-        			{0.948, Vector3.new(-8.32, 25.52, 103.11), -175.2, Vector3.new(0.2, 2.4, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
-        			{0.965, Vector3.new(-8.32, 25.57, 103.15), -175.2, Vector3.new(0.2, 2.4, 2.4), "R", Vector3.new(0.07, -0.53, 0.84)},
-        			{1.014, Vector3.new(-8.32, 25.65, 103.15), -175.0, Vector3.new(0.0, 0.8, 0.0), "R", Vector3.new(0.07, -0.53, 0.84)},
-        			{1.049, Vector3.new(-8.32, 25.66, 103.15), -175.0, Vector3.new(0.0, 0.2, 0.0), "R", Vector3.new(0.07, -0.53, 0.84)},
+        			{0.000, Vector3.new(-8.03, 11.70, 105.15), -174.0, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.06, -0.82, 0.58)},
+        			{0.049, Vector3.new(-8.09, 11.70, 104.51), -174.5, Vector3.new(-1.7, 0.0, -16.9), "R", Vector3.new(0.06, -0.82, 0.57)},
+        			{0.100, Vector3.new(-8.18, 11.70, 103.66), -174.6, Vector3.new(-1.6, 0.0, -16.9), "R", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.120, Vector3.new(-8.20, 12.32, 103.38), -174.6, Vector3.new(-1.6, 35.7, -16.9), "J", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.133, Vector3.new(-8.23, 12.88, 103.10), -169.4, Vector3.new(-1.6, 32.4, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.168, Vector3.new(-8.28, 13.84, 102.53), -167.0, Vector3.new(-1.6, 25.9, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.186, Vector3.new(-8.31, 14.23, 102.25), -167.0, Vector3.new(-1.6, 22.6, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.233, Vector3.new(-8.37, 15.10, 101.60), -174.6, Vector3.new(-0.9, 12.8, -9.8), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.266, Vector3.new(-8.39, 15.40, 101.36), -174.6, Vector3.new(-0.5, 6.3, -5.1), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.316, Vector3.new(-8.37, 16.94, 101.55), -174.6, Vector3.new(0.7, 26.2, 7.1), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.365, Vector3.new(-8.33, 17.91, 102.04), -174.6, Vector3.new(1.3, 17.2, 13.6), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.401, Vector3.new(-8.27, 18.40, 102.65), -174.6, Vector3.new(1.6, 9.8, 16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.452, Vector3.new(-8.21, 18.63, 103.30), -174.7, Vector3.new(0.9, 0.0, 9.8), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.471, Vector3.new(-8.19, 18.58, 103.45), -176.1, Vector3.new(2.7, -3.4, 3.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+        			{0.502, Vector3.new(-8.21, 19.25, 103.31), 151.9, Vector3.new(-0.2, 43.8, -12.5), "L", Vector3.new(-0.26, -0.80, 0.53)},
+        			{0.535, Vector3.new(-8.01, 20.34, 102.84), 145.3, Vector3.new(6.1, 27.7, -13.0), "R", Vector3.new(-0.29, -0.85, 0.43)},
+        			{0.570, Vector3.new(-7.85, 21.14, 102.49), 169.5, Vector3.new(4.1, 21.2, -8.7), "R", Vector3.new(-0.10, -0.85, 0.52)},
+        			{0.573, Vector3.new(-7.85, 21.14, 102.49), 169.5, Vector3.new(4.1, 21.2, -8.7), "R", Vector3.new(-0.10, -0.85, 0.52)},
+        			{0.592, Vector3.new(-7.79, 21.61, 102.38), 177.6, Vector3.new(4.1, 36.5, -8.7), "J", Vector3.new(-0.02, -0.85, 0.52)},
+        			{0.601, Vector3.new(-7.73, 22.32, 102.24), 178.9, Vector3.new(2.8, 32.4, -6.0), "F", Vector3.new(-0.01, -0.85, 0.52)},
+        			{0.656, Vector3.new(-7.67, 23.28, 102.12), 179.2, Vector3.new(0.8, 25.9, -1.7), "F", Vector3.new(-0.01, -0.85, 0.52)},
+        			{0.672, Vector3.new(-7.66, 24.02, 102.15), 179.0, Vector3.new(0.0, 19.4, 3.0), "F", Vector3.new(-0.01, -0.86, 0.52)},
+        			{0.719, Vector3.new(-7.66, 24.72, 102.32), -179.8, Vector3.new(-0.0, 9.5, 3.4), "F", Vector3.new(0.00, -0.86, 0.52)},
+        			{0.767, Vector3.new(-7.66, 24.93, 102.49), -177.7, Vector3.new(0.1, -0.3, 3.4), "F", Vector3.new(0.02, -0.86, 0.52)},
+        			{0.809, Vector3.new(-7.65, 24.73, 102.63), -177.6, Vector3.new(0.1, -8.4, 3.4), "F", Vector3.new(0.02, -0.86, 0.52)},
+        			{0.832, Vector3.new(-7.65, 24.78, 102.70), -177.6, Vector3.new(0.1, 11.3, 2.4), "L", Vector3.new(0.02, -0.86, 0.52)},
+        			{0.866, Vector3.new(-7.65, 25.09, 102.78), -177.6, Vector3.new(0.1, 6.7, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+        			{0.931, Vector3.new(-7.64, 25.35, 102.94), -177.5, Vector3.new(0.1, 2.3, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+        			{0.966, Vector3.new(-7.64, 25.44, 103.02), -177.5, Vector3.new(0.1, 2.5, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+        			{1.001, Vector3.new(-7.63, 25.52, 103.10), -177.5, Vector3.new(0.1, 2.5, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+        			{1.049, Vector3.new(-7.63, 25.61, 103.11), -177.5, Vector3.new(0.0, 0.8, 0.0), "R", Vector3.new(0.02, -0.86, 0.52)},
+        			{1.099, Vector3.new(-7.63, 25.62, 103.11), -177.4, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(0.02, -0.86, 0.52)},
         		}
         	},
         	{
+        		num = 5,
         		id = "Motion5",
         		displayName = "الحركة الخامسة",
         		refAnchorPos = Vector3.new(-51.60, 4.70, 139.50),
         		refStandPos = Vector3.new(-48.23, 5.20, 111.39),
         		standRadiusXZ = 1.75,
         		stopVelocityAtEnd = true,
-        		findAnchor = FindAnchorFloor5,
+        		matchPart = MatchAnchorFloor5,
         		frames = {
         			{0.000, Vector3.new(-48.23, 8.20, 111.39), -4.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.06, -0.60, -0.80)},
         			{0.035, Vector3.new(-48.23, 8.20, 111.39), -4.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.06, -0.60, -0.80)},
@@ -2101,22 +2057,131 @@ local success, err = pcall(function()
         			{1.637, Vector3.new(-44.88, 26.27, 104.18), -175.9, Vector3.new(0.0, 0.9, 0.0), "R", Vector3.new(0.06, -0.53, 0.84)},
         			{1.684, Vector3.new(-44.88, 26.29, 104.18), -176.6, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(0.05, -0.53, 0.84)},
         		}
+        	},
+        	{
+        		num = 6,
+        		id = "Motion6",
+        		displayName = "الحركة السادسة",
+        		refAnchorPos = Vector3.new(-48.10, 8.45, 173.50),
+        		refStandPos = Vector3.new(-48.07, 8.70, 173.31),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		matchPart = MatchAnchorPart4,
+        		frames = {
+        			{0.000, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.020, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.068, Vector3.new(-48.05, 11.70, 173.95), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.118, Vector3.new(-48.02, 11.70, 174.80), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.133, Vector3.new(-48.01, 11.70, 175.08), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.152, Vector3.new(-48.00, 12.17, 175.29), 2.1, Vector3.new(0.6, 36.5, 17.0), "J", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.167, Vector3.new(-47.99, 12.88, 175.65), 9.2, Vector3.new(0.6, 32.4, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.216, Vector3.new(-47.95, 14.23, 176.50), 11.7, Vector3.new(0.6, 22.6, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.234, Vector3.new(-47.94, 14.58, 176.78), 9.8, Vector3.new(0.6, 19.4, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.282, Vector3.new(-47.92, 15.24, 177.40), 2.2, Vector3.new(0.4, 10.4, 10.4), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.300, Vector3.new(-47.92, 15.38, 177.54), 2.1, Vector3.new(0.3, 7.1, 8.1), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.349, Vector3.new(-47.92, 16.91, 177.35), 2.1, Vector3.new(-0.3, 26.2, -7.1), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.384, Vector3.new(-47.94, 17.74, 176.97), 2.1, Vector3.new(-0.5, 18.8, -12.5), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.434, Vector3.new(-47.96, 18.38, 176.26), 2.1, Vector3.new(-0.6, 9.8, -17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.473, Vector3.new(-47.98, 18.59, 175.73), 1.8, Vector3.new(-0.4, 2.5, -11.6), "F", Vector3.new(-0.02, -0.76, -0.64)},
+        			{0.489, Vector3.new(-47.99, 18.60, 175.60), -5.1, Vector3.new(-0.4, 0.0, -9.8), "F", Vector3.new(0.06, -0.75, -0.66)},
+        			{0.518, Vector3.new(-47.96, 19.10, 175.64), -47.6, Vector3.new(-2.6, 42.7, 9.1), "L", Vector3.new(0.44, -0.79, -0.43)},
+        			{0.560, Vector3.new(-48.33, 20.35, 176.06), -32.7, Vector3.new(-10.2, 27.1, 10.2), "R", Vector3.new(0.32, -0.80, -0.50)},
+        			{0.592, Vector3.new(-48.60, 21.07, 176.36), -6.8, Vector3.new(-6.0, 14.1, 9.7), "R", Vector3.new(0.09, -0.80, -0.60)},
+        			{0.615, Vector3.new(-48.73, 21.83, 176.56), 3.4, Vector3.new(-6.0, 34.9, 9.7), "J", Vector3.new(-0.00, -0.80, -0.60)},
+        			{0.621, Vector3.new(-48.82, 22.38, 176.70), 2.4, Vector3.new(-4.8, 31.6, 7.7), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.651, Vector3.new(-48.92, 23.21, 176.87), 1.6, Vector3.new(-2.6, 25.9, 4.1), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.686, Vector3.new(-48.98, 23.95, 176.92), 1.6, Vector3.new(-1.1, 19.4, -0.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.733, Vector3.new(-48.99, 24.61, 176.79), 1.6, Vector3.new(-0.1, 10.4, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.783, Vector3.new(-48.99, 24.86, 176.61), 1.6, Vector3.new(-0.1, -0.3, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.820, Vector3.new(-49.00, 24.76, 176.51), 1.6, Vector3.new(-0.1, -6.0, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.866, Vector3.new(-49.00, 24.13, 176.33), 1.6, Vector3.new(-0.1, -16.6, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.884, Vector3.new(-49.00, 24.12, 176.32), 1.6, Vector3.new(-0.0, 2.0, -0.1), "C", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.933, Vector3.new(-49.00, 24.51, 176.28), 1.6, Vector3.new(-0.1, 21.4, -2.4), "R", Vector3.new(-0.02, -0.80, -0.60)},
+        			{0.982, Vector3.new(-49.01, 25.15, 176.16), 2.0, Vector3.new(-0.1, 6.6, -2.4), "R", Vector3.new(-0.02, -0.80, -0.60)},
+        			{1.033, Vector3.new(-49.01, 25.32, 176.16), 2.8, Vector3.new(-0.0, 1.5, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+        			{1.083, Vector3.new(-49.01, 25.35, 176.16), 2.9, Vector3.new(-0.0, 0.2, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+        			{1.134, Vector3.new(-49.01, 25.36, 176.16), 2.9, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+        		}
+        	},
+        	{
+        		num = 7,
+        		id = "Motion7",
+        		displayName = "الحركة السابعة",
+        		refAnchorPos = Vector3.new(-8.10, 8.45, 173.50),
+        		refStandPos = Vector3.new(-9.06, 8.70, 173.55),
+        		standRadiusXZ = 1.75,
+        		stopVelocityAtEnd = true,
+        		matchPart = MatchAnchorPart4,
+        		frames = {
+        			{0.000, Vector3.new(-9.06, 11.70, 173.55), -1.0, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.80, -0.60)},
+        			{0.051, Vector3.new(-9.07, 11.70, 174.19), -1.4, Vector3.new(-0.3, 0.0, 17.0), "R", Vector3.new(0.02, -0.74, -0.67)},
+        			{0.084, Vector3.new(-9.09, 11.70, 174.76), -2.0, Vector3.new(-0.5, 0.0, 17.0), "R", Vector3.new(0.02, -0.71, -0.70)},
+        			{0.107, Vector3.new(-9.10, 12.32, 175.04), -2.1, Vector3.new(-0.5, 35.7, 17.0), "J", Vector3.new(0.03, -0.70, -0.71)},
+        			{0.117, Vector3.new(-9.11, 12.88, 175.33), 3.4, Vector3.new(-0.6, 32.4, 17.0), "F", Vector3.new(0.02, -0.69, -0.72)},
+        			{0.166, Vector3.new(-9.13, 14.23, 176.18), 6.3, Vector3.new(-0.4, 22.6, 17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.186, Vector3.new(-9.14, 14.58, 176.46), -4.2, Vector3.new(-0.4, 19.4, 17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.233, Vector3.new(-9.15, 15.28, 177.12), -1.4, Vector3.new(-0.2, 9.5, 9.8), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.267, Vector3.new(-9.16, 15.47, 177.36), -1.3, Vector3.new(-0.1, 3.0, 5.1), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.287, Vector3.new(-9.16, 15.49, 177.42), -1.3, Vector3.new(-0.1, -0.3, 2.7), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.332, Vector3.new(-9.16, 17.02, 177.22), -1.3, Vector3.new(0.2, 26.2, -7.1), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.383, Vector3.new(-9.14, 18.07, 176.67), -1.3, Vector3.new(0.3, 16.4, -14.3), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.417, Vector3.new(-9.13, 18.49, 176.13), -1.3, Vector3.new(0.4, 9.8, -17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+        			{0.470, Vector3.new(-9.12, 18.72, 175.47), -8.5, Vector3.new(0.2, 0.0, -9.8), "F", Vector3.new(0.11, -0.67, -0.74)},
+        			{0.487, Vector3.new(-9.11, 18.70, 175.36), -24.5, Vector3.new(1.7, 0.8, -0.8), "F", Vector3.new(0.32, -0.67, -0.67)},
+        			{0.519, Vector3.new(-9.16, 19.30, 175.73), -39.0, Vector3.new(-8.7, 42.4, 11.8), "L", Vector3.new(0.42, -0.73, -0.54)},
+        			{0.551, Vector3.new(-9.48, 20.35, 176.15), -13.0, Vector3.new(-8.9, 26.6, 11.6), "R", Vector3.new(0.16, -0.72, -0.67)},
+        			{0.585, Vector3.new(-9.72, 21.12, 176.47), -1.2, Vector3.new(-6.0, 20.1, 7.8), "R", Vector3.new(0.01, -0.73, -0.68)},
+        			{0.604, Vector3.new(-9.82, 21.74, 176.59), -0.7, Vector3.new(-6.0, 35.7, 7.8), "J", Vector3.new(0.01, -0.73, -0.68)},
+        			{0.617, Vector3.new(-9.91, 22.30, 176.70), -0.7, Vector3.new(-4.5, 32.4, 5.9), "F", Vector3.new(0.01, -0.73, -0.68)},
+        			{0.649, Vector3.new(-10.00, 23.25, 176.83), -0.8, Vector3.new(-1.6, 25.9, 2.1), "F", Vector3.new(0.01, -0.73, -0.69)},
+        			{0.684, Vector3.new(-10.03, 24.00, 176.81), -0.6, Vector3.new(-0.2, 19.4, -2.5), "F", Vector3.new(0.01, -0.73, -0.69)},
+        			{0.731, Vector3.new(-10.03, 24.70, 176.65), 0.0, Vector3.new(0.0, 9.5, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+        			{0.782, Vector3.new(-10.03, 24.91, 176.48), 0.1, Vector3.new(-0.0, -0.3, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+        			{0.832, Vector3.new(-10.03, 24.63, 176.31), 0.1, Vector3.new(-0.0, -10.1, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+        			{0.850, Vector3.new(-10.03, 24.77, 176.26), 0.1, Vector3.new(-0.0, 12.4, -2.4), "L", Vector3.new(-0.00, -0.72, -0.69)},
+        			{0.883, Vector3.new(-10.03, 25.11, 176.18), 0.5, Vector3.new(-0.0, 7.2, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+        			{0.933, Vector3.new(-10.03, 25.33, 176.06), 0.9, Vector3.new(-0.0, 3.1, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+        			{0.982, Vector3.new(-10.04, 25.47, 175.94), 0.7, Vector3.new(-0.0, 2.4, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+        			{1.032, Vector3.new(-10.04, 25.56, 175.94), 0.6, Vector3.new(-0.0, 0.8, -0.0), "R", Vector3.new(-0.01, -0.72, -0.69)},
+        			{1.083, Vector3.new(-10.04, 25.57, 175.94), 0.5, Vector3.new(-0.0, 0.1, -0.0), "R", Vector3.new(-0.01, -0.72, -0.69)},
+        		}
         	}
         }
+
+        local function GetCachedMotionRig()
+            local char = Player.Character
+            if char ~= cachedMotionChar or not cachedMotionHrp or not cachedMotionHrp.Parent or not cachedMotionHum or not cachedMotionHum.Parent then
+                cachedMotionChar = char
+                if char then
+                    cachedMotionHrp = char:FindFirstChild("HumanoidRootPart")
+                    cachedMotionHum = char:FindFirstChildOfClass("Humanoid")
+                else
+                    cachedMotionHrp = nil
+                    cachedMotionHum = nil
+                end
+            end
+            return cachedMotionHrp, cachedMotionHum
+        end
+
+        local function StopMotionMonitor()
+            motionMonitorToken = motionMonitorToken + 1
+            activeMotionStandSpot = nil
+        end
 
         local function CancelMotionReplay()
             if not isMotionReplaying then return end
             isMotionReplaying = false
             motionReplayToken = motionReplayToken + 1
 
-            local char = Player.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local _, hum = GetCachedMotionRig()
             if hum and hum.Parent then
                 hum.AutoRotate = savedMotionAutoRotate
             end
         end
 
         local function ClearAllMotionSpots()
+            motionScanToken = motionScanToken + 1
+            StopMotionMonitor()
             for _, spot in ipairs(activeMotionSpots) do
                 if spot.discPart then pcall(function() spot.discPart:Destroy() end) end
                 if spot.bb then pcall(function() spot.bb:Destroy() end) end
@@ -2125,97 +2190,246 @@ local success, err = pcall(function()
             activeMotionStandSpot = nil
         end
 
+        local function SetSpotRendered(spot, visible)
+            if spot.isVisible == visible then return end
+            spot.isVisible = visible
+            if visible then
+                if spot.discPart then spot.discPart.Parent = workspace end
+                if spot.bb then spot.bb.Enabled = true end
+            else
+                if spot.bb then spot.bb.Enabled = false end
+                if spot.discPart then spot.discPart.Parent = nil end
+            end
+        end
+
         local function ApplyMotionCirclesVisibility()
-            for _, spot in ipairs(activeMotionSpots) do
-                if hideMotionCircles then
-                    spot.isVisible = false
-                    if spot.discPart and spot.discPart.Parent then
-                        spot.discPart.Transparency = 1
+            if hideMotionCircles then
+                for _, spot in ipairs(activeMotionSpots) do
+                    SetSpotRendered(spot, false)
+                end
+            end
+        end
+
+        local function StartMotionMonitor()
+            motionMonitorToken = motionMonitorToken + 1
+            local myToken = motionMonitorToken
+
+            task.spawn(function()
+                while homesteadMotionsEnabled and motionMonitorToken == myToken do
+                    if #activeMotionSpots > 0 and not isMotionReplaying then
+                        local hrp, hum = GetCachedMotionRig()
+                        if not hrp or not hum or hum.Health <= 0 then
+                            activeMotionStandSpot = nil
+                            for _, spot in ipairs(activeMotionSpots) do
+                                SetSpotRendered(spot, false)
+                                spot.isOnSpot = false
+                            end
+                        else
+                            local px, py, pz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
+                            local newStandSpot = nil
+
+                            for _, spot in ipairs(activeMotionSpots) do
+                                local sp = spot.standPos
+                                local dx = px - sp.X
+                                local dz = pz - sp.Z
+                                local distSq = dx * dx + dz * dz
+                                local dy = py - sp.Y
+
+                                -- إظهار الدائرة والرقم فقط لما تكون قريب بـ 7 ستود وغير مفعل "اختفاء"
+                                local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
+                                local shouldShow = inShowRange and (not hideMotionCircles)
+                                SetSpotRendered(spot, shouldShow)
+
+                                -- فحص الوقوف على النقطة يعمل دائماً حتى لو الدوائر مخفية (طالما الخيار ON)
+                                local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
+                                if standing ~= spot.isOnSpot then
+                                    spot.isOnSpot = standing
+                                    local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
+                                    spot.discPart.Color = col
+                                    spot.dot.BackgroundColor3 = col
+                                    if standing then
+                                        spot.dot.Size = UDim2.new(0, 48, 0, 26)
+                                        spot.label.Text = spot.numStr .. " | X"
+                                        spot.label.TextColor3 = Color3.fromRGB(10, 15, 25)
+                                    else
+                                        spot.dot.Size = UDim2.new(0, 26, 0, 26)
+                                        spot.label.Text = spot.numStr
+                                        spot.label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                                    end
+                                end
+
+                                if standing then
+                                    newStandSpot = spot
+                                end
+                            end
+
+                            activeMotionStandSpot = newStandSpot
+                        end
+                    elseif isMotionReplaying then
+                        for _, spot in ipairs(activeMotionSpots) do
+                            SetSpotRendered(spot, false)
+                        end
                     end
-                    if spot.bb and spot.bb.Parent then
-                        spot.bb.Enabled = false
+
+                    task.wait(MOTION_CHECK_INTERVAL)
+                end
+            end)
+        end
+
+        local function FindAllAnchorsFast(root)
+            local found = {}
+            local missingCount = #HOMESTEAD_MOTIONS
+
+            -- 1) بحث فوري فائق السرعة عبر GetPartBoundsInBox (0.05ms بدل GetDescendants)
+            local boxParams = OverlapParams.new()
+            boxParams.FilterType = Enum.RaycastFilterType.Include
+            boxParams.FilterDescendantsInstances = {root}
+
+            for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                local ok, parts = pcall(function()
+                    return workspace:GetPartBoundsInBox(CFrame.new(motion.refAnchorPos), Vector3.new(6, 6, 6), boxParams)
+                end)
+                if ok and parts then
+                    local bestPart, bestDist = nil, math.huge
+                    for _, d in ipairs(parts) do
+                        if d:IsA("BasePart") and not d:IsA("Terrain") and motion.matchPart(d) then
+                            local dist = (d.Position - motion.refAnchorPos).Magnitude
+                            if dist < bestDist then
+                                bestDist = dist
+                                bestPart = d
+                            end
+                        end
+                    end
+                    if bestPart then
+                        found[i] = bestPart
+                        missingCount = missingCount - 1
                     end
                 end
             end
+
+            -- 2) في حالة تغيّر موقع الماب بالكامل فقط: فحص واحد متقطع بدون لاج لجميع النقاط المتبقية معاً
+            if missingCount > 0 then
+                local bestDists = {}
+                local descendants = root:GetDescendants()
+                for idx = 1, #descendants do
+                    local d = descendants[idx]
+                    if d:IsA("BasePart") and not d:IsA("Terrain") then
+                        for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                            if not found[i] and motion.matchPart(d) then
+                                local dist = (d.Position - motion.refAnchorPos).Magnitude
+                                if not bestDists[i] or dist < bestDists[i] then
+                                    bestDists[i] = dist
+                                    found[i] = d
+                                end
+                            end
+                        end
+                    end
+                    if idx % 400 == 0 then
+                        RunService.Heartbeat:Wait()
+                        if not homesteadMotionsEnabled then return nil end
+                    end
+                end
+            end
+
+            return found
         end
 
         local function CreateAllMotionSpots()
             ClearAllMotionSpots()
             if not homesteadMotionsEnabled then return end
 
-            local root = GetActiveMapRoot()
-            local isHomesteadName = string.find(root.Name:lower(), "homestead", 1, true) ~= nil
+            motionScanToken = motionScanToken + 1
+            local myScanToken = motionScanToken
 
-            for _, motion in ipairs(HOMESTEAD_MOTIONS) do
-                local anchorPart = motion.findAnchor(root, motion.refAnchorPos)
-                if anchorPart or isHomesteadName then
-                    local anchorPos = anchorPart and anchorPart.Position or motion.refAnchorPos
-                    local mapDelta = anchorPos - motion.refAnchorPos
-                    local standOffset = motion.refStandPos - motion.refAnchorPos
-                    local standPos = anchorPos + standOffset
+            task.spawn(function()
+                local root = GetActiveMapRoot()
+                local isHomesteadName = string.find(root.Name:lower(), "homestead", 1, true) ~= nil
+                local anchors = FindAllAnchorsFast(root)
 
-                    local disc = Instance.new("Part")
-                    disc.Name = "GhostSpot_" .. motion.id
-                    disc.Shape = Enum.PartType.Cylinder
-                    disc.Size = Vector3.new(0.14, 1.55, 1.55)
-                    disc.CFrame = CFrame.new(standPos + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90))
-                    disc.Anchored = true
-                    disc.CanCollide = false
-                    disc.CanQuery = false
-                    disc.CanTouch = false
-                    disc.CastShadow = false
-                    disc.Material = Enum.Material.Neon
-                    disc.Color = MOTION_COLOR_RED
-                    disc.Transparency = 1
-                    disc.Parent = workspace
-
-                    local bb = Instance.new("BillboardGui")
-                    bb.Name = "GhostSpotDot_" .. motion.id
-                    bb.Adornee = disc
-                    bb.Size = UDim2.new(0, 34, 0, 34)
-                    bb.StudsOffset = Vector3.new(0, 0.9, 0)
-                    bb.AlwaysOnTop = true
-                    bb.MaxDistance = 14
-                    bb.LightInfluence = 0
-                    bb.Enabled = false
-                    bb.Parent = MotionDotsFolder
-
-                    local dot = Instance.new("Frame")
-                    dot.Size = UDim2.new(0, 22, 0, 22)
-                    dot.Position = UDim2.new(0.5, 0, 0.5, 0)
-                    dot.AnchorPoint = Vector2.new(0.5, 0.5)
-                    dot.BackgroundColor3 = MOTION_COLOR_RED
-                    dot.BorderSizePixel = 0
-                    dot.Parent = bb
-                    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-
-                    local dotStroke = Instance.new("UIStroke", dot)
-                    dotStroke.Color = Color3.fromRGB(0, 0, 0)
-                    dotStroke.Thickness = 2
-
-                    local dotText = Instance.new("TextLabel")
-                    dotText.Size = UDim2.new(1, 0, 1, 0)
-                    dotText.BackgroundTransparency = 1
-                    dotText.Text = ""
-                    dotText.TextColor3 = Color3.fromRGB(10, 15, 25)
-                    dotText.Font = Enum.Font.GothamBold
-                    dotText.TextSize = 12
-                    dotText.Parent = dot
-
-                    table.insert(activeMotionSpots, {
-                        motion = motion,
-                        anchorPart = anchorPart,
-                        mapDelta = mapDelta,
-                        standPos = standPos,
-                        discPart = disc,
-                        bb = bb,
-                        dot = dot,
-                        label = dotText,
-                        isVisible = false,
-                        isOnSpot = false
-                    })
+                if not anchors or not homesteadMotionsEnabled or motionScanToken ~= myScanToken then
+                    return
                 end
-            end
+
+                for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                    local anchorPart = anchors[i]
+                    if anchorPart or isHomesteadName then
+                        local anchorPos = anchorPart and anchorPart.Position or motion.refAnchorPos
+                        local mapDelta = anchorPos - motion.refAnchorPos
+                        local standOffset = motion.refStandPos - motion.refAnchorPos
+                        local standPos = anchorPos + standOffset
+                        local numStr = tostring(motion.num or i)
+
+                        -- قرص خفيف جداً (SmoothPlastic بدل Neon لمنع ثقل Bloom + مخفي خارج workspace إلا عند القرب)
+                        local disc = Instance.new("Part")
+                        disc.Name = "GhostSpot_" .. numStr .. "_" .. motion.id
+                        disc.Shape = Enum.PartType.Cylinder
+                        disc.Size = Vector3.new(0.14, 1.55, 1.55)
+                        disc.CFrame = CFrame.new(standPos + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90))
+                        disc.Anchored = true
+                        disc.CanCollide = false
+                        disc.CanQuery = false
+                        disc.CanTouch = false
+                        disc.CastShadow = false
+                        disc.Material = Enum.Material.SmoothPlastic
+                        disc.Color = MOTION_COLOR_RED
+                        disc.Transparency = 0.2
+                        disc.Parent = nil -- لا يُضاف لـ workspace إلا عند الاقتراب بـ 7 ستود
+
+                        local bb = Instance.new("BillboardGui")
+                        bb.Name = "GhostSpotDot_" .. numStr .. "_" .. motion.id
+                        bb.Adornee = disc
+                        bb.Size = UDim2.new(0, 56, 0, 34)
+                        bb.StudsOffset = Vector3.new(0, 0.9, 0)
+                        bb.AlwaysOnTop = true
+                        bb.MaxDistance = 14
+                        bb.LightInfluence = 0
+                        bb.Active = false
+                        bb.Enabled = false
+                        bb.Parent = MotionDotsFolder
+
+                        local dot = Instance.new("Frame")
+                        dot.Size = UDim2.new(0, 26, 0, 26)
+                        dot.Position = UDim2.new(0.5, 0, 0.5, 0)
+                        dot.AnchorPoint = Vector2.new(0.5, 0.5)
+                        dot.BackgroundColor3 = MOTION_COLOR_RED
+                        dot.BorderSizePixel = 0
+                        dot.Parent = bb
+                        Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+                        local dotStroke = Instance.new("UIStroke", dot)
+                        dotStroke.Color = Color3.fromRGB(0, 0, 0)
+                        dotStroke.Thickness = 2
+
+                        local dotText = Instance.new("TextLabel")
+                        dotText.Size = UDim2.new(1, 0, 1, 0)
+                        dotText.BackgroundTransparency = 1
+                        dotText.Text = numStr
+                        dotText.TextColor3 = Color3.fromRGB(255, 255, 255)
+                        dotText.Font = Enum.Font.GothamBold
+                        dotText.TextSize = 13
+                        dotText.Parent = dot
+
+                        table.insert(activeMotionSpots, {
+                            motion = motion,
+                            numStr = numStr,
+                            anchorPart = anchorPart,
+                            mapDelta = mapDelta,
+                            standPos = standPos,
+                            standRadSq = motion.standRadiusXZ * motion.standRadiusXZ,
+                            discPart = disc,
+                            bb = bb,
+                            dot = dot,
+                            label = dotText,
+                            isVisible = false,
+                            isOnSpot = false
+                        })
+                    end
+                end
+
+                if #activeMotionSpots > 0 and homesteadMotionsEnabled and motionScanToken == myScanToken then
+                    StartMotionMonitor()
+                end
+            end)
         end
 
         local function LerpMotionAngleDeg(a, b, alpha)
@@ -2226,14 +2440,16 @@ local success, err = pcall(function()
         local function PlayHomesteadMotion(spot)
             if not homesteadMotionsEnabled or isMotionReplaying or not spot then return end
 
-            local char = Player.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local hrp, hum = GetCachedMotionRig()
             if not hrp or not hum or hum.Health <= 0 then return end
 
             isMotionReplaying = true
             motionReplayToken = motionReplayToken + 1
             local myToken = motionReplayToken
+
+            for _, s in ipairs(activeMotionSpots) do
+                SetSpotRendered(s, false)
+            end
 
             local motion = spot.motion
             local frames = motion.frames
@@ -2309,66 +2525,6 @@ local success, err = pcall(function()
             end)
         end
 
-        -- مراقبة القرب (7 ستود) والوقوف على النقاط حتى لو الدوائر مخفية
-        table.insert(GlobalConnections, RunService.Heartbeat:Connect(function()
-            if not homesteadMotionsEnabled or #activeMotionSpots == 0 then
-                activeMotionStandSpot = nil
-                return
-            end
-
-            local char = Player.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not hrp or not hum or hum.Health <= 0 then
-                activeMotionStandSpot = nil
-                for _, spot in ipairs(activeMotionSpots) do
-                    if spot.isVisible then
-                        spot.isVisible = false
-                        if spot.discPart then spot.discPart.Transparency = 1 end
-                        if spot.bb then spot.bb.Enabled = false end
-                    end
-                    spot.isOnSpot = false
-                end
-                return
-            end
-
-            local newStandSpot = nil
-
-            for _, spot in ipairs(activeMotionSpots) do
-                if spot.discPart and spot.discPart.Parent and spot.bb and spot.bb.Parent then
-                    local dx = hrp.Position.X - spot.standPos.X
-                    local dz = hrp.Position.Z - spot.standPos.Z
-                    local distXZ = math.sqrt(dx * dx + dz * dz)
-                    local dy = hrp.Position.Y - spot.standPos.Y
-
-                    -- الظهور البصري للدائرة والنقطة (يتوقف عند تفعيل "اختفاء")
-                    local inShowRange = (not isMotionReplaying) and (distXZ <= MOTION_SHOW_DISTANCE) and (dy >= -4.5 and dy <= 8.0)
-                    local shouldShow = inShowRange and (not hideMotionCircles)
-                    if shouldShow ~= spot.isVisible then
-                        spot.isVisible = shouldShow
-                        spot.discPart.Transparency = shouldShow and 0.15 or 1
-                        spot.bb.Enabled = shouldShow
-                    end
-
-                    -- فحص الوقوف على النقطة يعمل دائماً حتى لو الدوائر مخفية (طالما الخيار ON)
-                    local standing = (not isMotionReplaying) and (distXZ <= spot.motion.standRadiusXZ) and (dy >= 1.5 and dy <= 5.0)
-                    if standing ~= spot.isOnSpot then
-                        spot.isOnSpot = standing
-                        local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
-                        spot.discPart.Color = col
-                        spot.dot.BackgroundColor3 = col
-                        spot.label.Text = standing and "X" or ""
-                    end
-
-                    if standing then
-                        newStandSpot = spot
-                    end
-                end
-            end
-
-            activeMotionStandSpot = newStandSpot
-        end))
-
         table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
             if not homesteadMotionsEnabled or gameProcessed or UIS:GetFocusedTextBox() then return end
             if input.KeyCode == MOTION_TRIGGER_KEY then
@@ -2398,7 +2554,7 @@ local success, err = pcall(function()
         local HomesteadMotionsCard = CreateToggleCard(
             ContentFrame_Scripts,
             "حركات Homestead [X]",
-            "يشغّل الـ 5 حركات المسجلة (تظهر الدوائر عند 7 ستود و X تشغيل/إيقاف).",
+            "يشغّل الـ 7 حركات المسجلة مرقّمة (1-7) بدون لاج — X تشغيل/إيقاف.",
             function(state)
                 homesteadMotionsEnabled = state
                 if state then
@@ -3715,5 +3871,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V19 Loaded Successfully!")
+    print("Ghost Hub V21 Loaded Successfully!")
 end
