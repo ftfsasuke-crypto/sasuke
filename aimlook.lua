@@ -19,6 +19,7 @@ local success, err = pcall(function()
     local RunService = game:GetService("RunService")
     local VirtualInputManager = game:GetService("VirtualInputManager")
     local GuiService = game:GetService("GuiService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
     
     local function GetSafeGuiParent()
         local s, p = pcall(function()
@@ -776,17 +777,107 @@ local success, err = pcall(function()
         end)
 
         -- =========================================================
-        -- [ سكربت الضغط السريع لزر E (ON / OFF) ]
+        -- [ سكربت الضغط السريع لزر E (ON / OFF) - شغال 100% بدون تعليق ]
         -- =========================================================
+        local AUTO_E_DELAY = 0.06
         local autoEEnabled = false
         local isHoldingE = false
-        local ignoreSyntheticEEnd = false
+        local isPulsingE = false
+        local pendingSyntheticEEnds = 0
+        local pendingSyntheticEBegins = 0
+        local ePulseId = 0
         local autoELoopToken = 0
+        local eHwDetector = nil
 
-        local function StopHoldingE()
+        local function DetectHardwareEKey()
+            if eHwDetector ~= nil then return end
+            local candidates = {
+                { fn = iskeypressed, arg = 0x45 },
+                { fn = iskeypressed, arg = Enum.KeyCode.E },
+                { fn = iskeydown, arg = 0x45 },
+                { fn = iskeydown, arg = Enum.KeyCode.E },
+            }
+            for _, c in ipairs(candidates) do
+                if type(c.fn) == "function" then
+                    local ok, res = pcall(c.fn, c.arg)
+                    if ok and res == true then
+                        eHwDetector = c
+                        return
+                    end
+                end
+            end
+            eHwDetector = false
+        end
+
+        local function ReadHardwareEKey()
+            if type(eHwDetector) == "table" then
+                local ok, res = pcall(eHwDetector.fn, eHwDetector.arg)
+                if ok and type(res) == "boolean" then
+                    return res
+                end
+            end
+            return nil
+        end
+
+        local function IsEKeyStillHeld()
+            if UIS:GetFocusedTextBox() then
+                return false
+            end
+            local hw = ReadHardwareEKey()
+            if hw ~= nil then
+                return hw
+            end
+            if isPulsingE then
+                return true
+            end
+            return UIS:IsKeyDown(Enum.KeyCode.E)
+        end
+
+        local function StopHoldingE(releaseVirtualKey)
             isHoldingE = false
+            isPulsingE = false
             autoELoopToken = autoELoopToken + 1
-            ignoreSyntheticEEnd = false
+            pendingSyntheticEEnds = 0
+
+            if releaseVirtualKey and UIS:IsKeyDown(Enum.KeyCode.E) then
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                end)
+            end
+        end
+
+        local function TriggerEKeyPulse()
+            ePulseId = ePulseId + 1
+            local thisPulse = ePulseId
+            isPulsingE = true
+            pendingSyntheticEEnds = pendingSyntheticEEnds + 1
+            pendingSyntheticEBegins = pendingSyntheticEBegins + 1
+
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+            end)
+
+            -- لو المستخدم ساب زر E فعلاً في نفس اللحظة نوقف فوراً بدون إرسال ضغطة جديدة
+            if not autoEEnabled or not isHoldingE or ReadHardwareEKey() == false then
+                StopHoldingE(false)
+                return
+            end
+
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+            end)
+
+            if pendingSyntheticEEnds <= 0 and pendingSyntheticEBegins <= 0 then
+                isPulsingE = false
+            else
+                task.delay(0.035, function()
+                    if ePulseId == thisPulse then
+                        isPulsingE = false
+                        pendingSyntheticEEnds = 0
+                        pendingSyntheticEBegins = 0
+                    end
+                end)
+            end
         end
 
         table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input)
@@ -794,28 +885,36 @@ local success, err = pcall(function()
             if UIS:GetFocusedTextBox() then return end
 
             if input.KeyCode == Enum.KeyCode.E then
+                if pendingSyntheticEBegins > 0 then
+                    pendingSyntheticEBegins = pendingSyntheticEBegins - 1
+                    -- لو كان المستخدم ساب الزرار بالفعل ووصلت ضغطة وهمية متأخرة، نفك الزرار فوراً
+                    if not isHoldingE then
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                        end)
+                    end
+                    return
+                end
+
                 if isHoldingE then return end
+
+                DetectHardwareEKey()
+
                 isHoldingE = true
                 autoELoopToken = autoELoopToken + 1
                 local myToken = autoELoopToken
 
                 task.spawn(function()
                     while autoEEnabled and isHoldingE and autoELoopToken == myToken do
-                        task.wait(0.06)
+                        task.wait(AUTO_E_DELAY)
                         if not (autoEEnabled and isHoldingE and autoELoopToken == myToken) then
                             break
                         end
-
-                        ignoreSyntheticEEnd = true
-                        pcall(function()
-                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-                            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-                        end)
-
-                        task.defer(function()
-                            RunService.RenderStepped:Wait()
-                            ignoreSyntheticEEnd = false
-                        end)
+                        if not IsEKeyStillHeld() then
+                            StopHoldingE(true)
+                            break
+                        end
+                        TriggerEKeyPulse()
                     end
                 end)
             end
@@ -823,26 +922,267 @@ local success, err = pcall(function()
 
         table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
             if input.KeyCode == Enum.KeyCode.E then
-                if ignoreSyntheticEEnd then
-                    ignoreSyntheticEEnd = false
+                if pendingSyntheticEEnds > 0 then
+                    pendingSyntheticEEnds = pendingSyntheticEEnds - 1
                     return
                 end
                 if isHoldingE then
-                    StopHoldingE()
+                    StopHoldingE(false)
                 end
+            end
+        end))
+
+        -- فحص مستمر كل فريم لمنع التعليق نهائياً عند رفع اليد عن الزر
+        table.insert(GlobalConnections, RunService.RenderStepped:Connect(function()
+            if isHoldingE and not IsEKeyStillHeld() then
+                StopHoldingE(true)
             end
         end))
 
         table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
             if isHoldingE then
-                StopHoldingE()
+                StopHoldingE(true)
             end
         end))
 
-        CreateToggleCard(ContentFrame_Scripts, "سكربت الضغط السريع لزر E", "يكرر الضغط على زر E بسرعة تلقائياً طول ما إنت ضاغط عليه (مناسب لماب FTF).", function(state)
+        CreateToggleCard(ContentFrame_Scripts, "سكربت الضغط السريع لزر E", "يكرر الضغط على زر E بسرعة تلقائياً طول ما إنت ضاغط عليه بدون تعليق (مناسب لماب FTF).", function(state)
             autoEEnabled = state
             if not state then
-                StopHoldingE()
+                StopHoldingE(true)
+            end
+        end)
+
+        -- =========================================================
+        -- [ نظام تتبع الأبواب المفتوحة (نقطة خضراء للمفتوح فقط بدون Exit) ]
+        -- =========================================================
+        local DOOR_DOT_SIZE = 15
+        local DOOR_COLOR_OPEN = Color3.fromRGB(45, 235, 110)
+        local doorStatusEnabled = false
+        local trackedDoors = {} -- [doorModel] = { bb, conns }
+        local doorMapAddedConn = nil
+        local doorScanToken = 0
+
+        local DoorDotsFolder = Instance.new("Folder")
+        DoorDotsFolder.Name = "GhostDoorDots"
+        DoorDotsFolder.Parent = ScreenGui
+
+        local function GetDoorWorldHalfY(part)
+            local cf = part.CFrame
+            local s = part.Size
+            return (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z) * 0.5
+        end
+
+        local function GetDoorExactCenterOffset(doorModel, primaryTrigger, allTriggers)
+            local sumX, sumZ = 0, 0
+            for _, t in ipairs(allTriggers) do
+                sumX = sumX + t.Position.X
+                sumZ = sumZ + t.Position.Z
+            end
+            local centerX = sumX / #allTriggers
+            local centerZ = sumZ / #allTriggers
+
+            local minY, maxY = math.huge, -math.huge
+            for _, d in ipairs(doorModel:GetDescendants()) do
+                if d:IsA("BasePart") and d.Name == "DoorBoard" then
+                    local hy = GetDoorWorldHalfY(d)
+                    local bY = d.Position.Y - hy
+                    local tY = d.Position.Y + hy
+                    if bY < minY then minY = bY end
+                    if tY > maxY then maxY = tY end
+                end
+            end
+
+            local centerY
+            if minY < maxY then
+                centerY = (minY + maxY) * 0.5
+            else
+                centerY = primaryTrigger.Position.Y + 2.3
+            end
+
+            return Vector3.new(
+                centerX - primaryTrigger.Position.X,
+                centerY - primaryTrigger.Position.Y,
+                centerZ - primaryTrigger.Position.Z
+            )
+        end
+
+        local function ClearAllDoorDots()
+            doorScanToken = doorScanToken + 1
+            for model, data in pairs(trackedDoors) do
+                if data.conns then
+                    for _, c in ipairs(data.conns) do
+                        pcall(function() c:Disconnect() end)
+                    end
+                end
+                if data.bb then
+                    pcall(function() data.bb:Destroy() end)
+                end
+                trackedDoors[model] = nil
+            end
+            if doorMapAddedConn then
+                pcall(function() doorMapAddedConn:Disconnect() end)
+                doorMapAddedConn = nil
+            end
+        end
+
+        local function RegisterDoorModel(doorModel)
+            if not doorStatusEnabled then return end
+            if not doorModel or not doorModel:IsA("Model") or trackedDoors[doorModel] then return end
+
+            local nameLower = doorModel.Name:lower()
+            if string.find(nameLower, "exit", 1, true) then return end
+
+            local triggers = {}
+            local actionSigns = {}
+            local sampleDoorBoard = nil
+
+            for _, d in ipairs(doorModel:GetDescendants()) do
+                if d:IsA("BasePart") and d.Name == "DoorTrigger" then
+                    table.insert(triggers, d)
+                    local sign = d:FindFirstChild("ActionSign")
+                    if sign and sign:IsA("IntValue") then
+                        table.insert(actionSigns, sign)
+                    end
+                elseif d:IsA("BasePart") and d.Name == "DoorBoard" and not sampleDoorBoard then
+                    sampleDoorBoard = d
+                end
+            end
+
+            if #triggers == 0 then return end
+
+            local primaryTrigger = triggers[1]
+            local worldOffset = GetDoorExactCenterOffset(doorModel, primaryTrigger, triggers)
+
+            local bb = Instance.new("BillboardGui")
+            bb.Name = "DoorStatusDot"
+            bb.Adornee = primaryTrigger
+            bb.Size = UDim2.new(0, DOOR_DOT_SIZE + 6, 0, DOOR_DOT_SIZE + 6)
+            bb.StudsOffsetWorldSpace = worldOffset
+            bb.AlwaysOnTop = true
+            bb.LightInfluence = 0
+            bb.Enabled = false
+            bb.Parent = DoorDotsFolder
+
+            local dot = Instance.new("Frame")
+            dot.Size = UDim2.new(0, DOOR_DOT_SIZE, 0, DOOR_DOT_SIZE)
+            dot.Position = UDim2.new(0.5, 0, 0.5, 0)
+            dot.AnchorPoint = Vector2.new(0.5, 0.5)
+            dot.BackgroundColor3 = DOOR_COLOR_OPEN
+            dot.BorderSizePixel = 0
+            dot.Parent = bb
+
+            Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+            local dotStroke = Instance.new("UIStroke")
+            dotStroke.Color = Color3.fromRGB(0, 0, 0)
+            dotStroke.Thickness = 2
+            dotStroke.Transparency = 0.15
+            dotStroke.Parent = dot
+
+            local doorConns = {}
+
+            local function UpdateDoorState()
+                if not doorStatusEnabled or not bb or not bb.Parent then return end
+                local isOpen = false
+
+                if #actionSigns > 0 then
+                    for _, sign in ipairs(actionSigns) do
+                        if sign and sign.Parent and sign.Value == 11 then
+                            isOpen = true
+                            break
+                        end
+                    end
+                elseif sampleDoorBoard and sampleDoorBoard.Parent then
+                    isOpen = (sampleDoorBoard.CanCollide == false)
+                end
+
+                bb.Enabled = isOpen
+            end
+
+            if #actionSigns > 0 then
+                for _, sign in ipairs(actionSigns) do
+                    table.insert(doorConns, sign:GetPropertyChangedSignal("Value"):Connect(UpdateDoorState))
+                end
+            elseif sampleDoorBoard then
+                table.insert(doorConns, sampleDoorBoard:GetPropertyChangedSignal("CanCollide"):Connect(UpdateDoorState))
+            end
+
+            table.insert(doorConns, doorModel.AncestryChanged:Connect(function(_, parent)
+                if not parent then
+                    local entry = trackedDoors[doorModel]
+                    if entry then
+                        for _, c in ipairs(entry.conns) do
+                            pcall(function() c:Disconnect() end)
+                        end
+                        if entry.bb then pcall(function() entry.bb:Destroy() end) end
+                        trackedDoors[doorModel] = nil
+                    end
+                end
+            end))
+
+            trackedDoors[doorModel] = {
+                bb = bb,
+                conns = doorConns
+            }
+
+            UpdateDoorState()
+        end
+
+        local function ScanActiveMapDoors()
+            ClearAllDoorDots()
+            if not doorStatusEnabled then return end
+
+            doorScanToken = doorScanToken + 1
+            local myToken = doorScanToken
+            local root = GetActiveMapRoot()
+
+            task.spawn(function()
+                local descendants = root:GetDescendants()
+                for i = 1, #descendants do
+                    if not doorStatusEnabled or doorScanToken ~= myToken then return end
+                    local obj = descendants[i]
+                    if obj:IsA("BasePart") and obj.Name == "DoorTrigger" and obj.Parent and obj.Parent:IsA("Model") then
+                        pcall(RegisterDoorModel, obj.Parent)
+                    end
+                    if i % 300 == 0 then
+                        task.wait()
+                    end
+                end
+            end)
+
+            doorMapAddedConn = root.DescendantAdded:Connect(function(obj)
+                if not doorStatusEnabled then return end
+                if obj:IsA("BasePart") and obj.Name == "DoorTrigger" then
+                    task.delay(0.15, function()
+                        if doorStatusEnabled and obj and obj.Parent and obj.Parent:IsA("Model") then
+                            pcall(RegisterDoorModel, obj.Parent)
+                        end
+                    end)
+                end
+            end)
+        end
+
+        local doorCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
+        if doorCurrentMapObj and doorCurrentMapObj:IsA("ObjectValue") then
+            table.insert(GlobalConnections, doorCurrentMapObj.Changed:Connect(function()
+                if doorStatusEnabled then
+                    task.delay(0.6, function()
+                        if doorStatusEnabled then
+                            ScanActiveMapDoors()
+                        end
+                    end)
+                else
+                    ClearAllDoorDots()
+                end
+            end))
+        end
+
+        CreateToggleCard(ContentFrame_Scripts, "نقطة الأبواب المفتوحة (FTF)", "يظهر نقطة خضراء في منتصف أي باب مفتوح فقط (بدون الإكزيت وبدون لاج).", function(state)
+            doorStatusEnabled = state
+            if state then
+                ScanActiveMapDoors()
+            else
+                ClearAllDoorDots()
             end
         end)
 
@@ -1944,8 +2284,10 @@ local success, err = pcall(function()
         _G.GhostMiniHubCleanup = function()
             autoHammerEnabled = false
             autoEEnabled = false
+            doorStatusEnabled = false
             StopHoldingHammer()
-            StopHoldingE()
+            StopHoldingE(true)
+            ClearAllDoorDots()
 
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
