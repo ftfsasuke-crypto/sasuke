@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key (Fixed), Homestead Leaves Hider [T], Open Doors Dot (FTF)
--- VERSION: V18 (MODERN PRO UI + ALL INTEGRATED TOOLS)
+-- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key (Fixed), Homestead Leaves Hider [T], Open Doors Dot (FTF), Homestead 3 Motions [X] (1-3)
+-- VERSION: V19 (MODERN PRO UI + HOMESTEAD 3 MOTIONS [X])
 -- ==========================================
 
 local success, err = pcall(function()
@@ -12,6 +12,8 @@ local success, err = pcall(function()
         pcall(function() _G.GhostMiniHubCleanup() end)
         task.wait(0.1)
     end
+    if _G.GhostHomesteadMergedCleanup then pcall(_G.GhostHomesteadMergedCleanup) end
+    if _G.GhostHomesteadStandaloneCleanup then pcall(_G.GhostHomesteadStandaloneCleanup) end
 
     local GlobalConnections = {}
     local Player = game.Players.LocalPlayer
@@ -21,6 +23,7 @@ local success, err = pcall(function()
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local VirtualInputManager = game:GetService("VirtualInputManager")
     local GuiService = game:GetService("GuiService")
+    local ContextActionService = game:GetService("ContextActionService")
     
     local function GetSafeGuiParent()
         local s, p = pcall(function()
@@ -4038,6 +4041,1450 @@ local success, err = pcall(function()
         end)
 
         -- =========================================================
+        -- [6. نظام حركات Homestead المحفوظة (3 حركات مرقمة 1-3 | دبل جامب حقيقي | كاميرا ناعمة + زر اختفاء/ظهور) ]
+        -- =========================================================
+        local CleanupHomesteadMotions = (function()
+            local MOTION_TRIGGER_KEY = Enum.KeyCode.X
+            local MOTION_SHOW_DISTANCE = 7.0
+            local MOTION_SHOW_DIST_SQ = MOTION_SHOW_DISTANCE * MOTION_SHOW_DISTANCE
+            local MOTION_CHECK_INTERVAL = 0.08
+            local MOTION_COLOR_RED = Color3.fromRGB(255, 55, 55)
+            local MOTION_COLOR_GREEN = Color3.fromRGB(45, 235, 110)
+
+            local homesteadMotionsEnabled = false
+            local hideMotionCircles = false
+            local isMotionReplaying = false
+            local currentReplayMotion = nil
+            local isHoldingLoopX = false
+            local startedByCurrentXPress = false
+            local lastMotion2XTapTime = 0
+            local DOUBLE_TAP_X_WINDOW = 0.38
+            local motionReplayToken = 0
+            local motionHoldStartToken = 0
+            local motionMonitorToken = 0
+            local motionScanToken = 0
+            local savedMotionAutoRotate = true
+            local activeMotionStandSpot = nil
+            local activeMotionSpots = {}
+
+            local cachedMotionChar = nil
+            local cachedMotionHrp = nil
+            local cachedMotionHum = nil
+
+            local MotionDotsFolder = Instance.new("Folder")
+            MotionDotsFolder.Name = "GhostMotionDots"
+            MotionDotsFolder.Parent = ScreenGui
+
+            local function SetStatus(_msg, _col)
+                -- داخل الهب لا نحتاج شريط حالة إضافي
+            end
+
+            -- دوال مطابقة فورية لقطعة واحدة فقط (O(1) بدون تكرار GetDescendants)
+            local function MatchAnchorPart4(d)
+                local s = d.Size
+                return math.abs(s.X - 10.0) <= 0.6 and math.abs(s.Y - 0.5) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
+            end
+
+            local function MatchAnchorFloor9(d)
+                if d.Name ~= "Floor" then return false end
+                local s = d.Size
+                return math.abs(s.X - 4.5) <= 0.5 and math.abs(s.Y - 1.0) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
+            end
+
+            local HOMESTEAD_MOTIONS = {
+            	{
+            		num = 1,
+            		id = "Motion1",
+            		displayName = "الحركة الأولى",
+            		refAnchorPos = Vector3.new(-8.10, 8.45, 105.50),
+            		refStandPos = Vector3.new(-8.03, 8.70, 105.15),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = true,
+            		allowXCancel = false,
+            		matchPart = MatchAnchorPart4,
+            		frames = {
+            			{0.000, Vector3.new(-8.03, 11.70, 105.15), -174.0, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.06, -0.82, 0.58)},
+            			{0.049, Vector3.new(-8.09, 11.70, 104.51), -174.5, Vector3.new(-1.7, 0.0, -16.9), "R", Vector3.new(0.06, -0.82, 0.57)},
+            			{0.100, Vector3.new(-8.18, 11.70, 103.66), -174.6, Vector3.new(-1.6, 0.0, -16.9), "R", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.120, Vector3.new(-8.20, 12.32, 103.38), -174.6, Vector3.new(-1.6, 35.7, -16.9), "J", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.133, Vector3.new(-8.23, 12.88, 103.10), -169.4, Vector3.new(-1.6, 32.4, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.168, Vector3.new(-8.28, 13.84, 102.53), -167.0, Vector3.new(-1.6, 25.9, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.186, Vector3.new(-8.31, 14.23, 102.25), -167.0, Vector3.new(-1.6, 22.6, -16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.233, Vector3.new(-8.37, 15.10, 101.60), -174.6, Vector3.new(-0.9, 12.8, -9.8), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.266, Vector3.new(-8.39, 15.40, 101.36), -174.6, Vector3.new(-0.5, 6.3, -5.1), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.316, Vector3.new(-8.37, 16.94, 101.55), -174.6, Vector3.new(0.7, 26.2, 7.1), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.365, Vector3.new(-8.33, 17.91, 102.04), -174.6, Vector3.new(1.3, 17.2, 13.6), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.401, Vector3.new(-8.27, 18.40, 102.65), -174.6, Vector3.new(1.6, 9.8, 16.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.452, Vector3.new(-8.21, 18.63, 103.30), -174.7, Vector3.new(0.9, 0.0, 9.8), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.471, Vector3.new(-8.19, 18.58, 103.45), -176.1, Vector3.new(2.7, -3.4, 3.9), "F", Vector3.new(0.05, -0.82, 0.57)},
+            			{0.502, Vector3.new(-8.21, 19.25, 103.31), 151.9, Vector3.new(-0.2, 43.8, -12.5), "L", Vector3.new(-0.26, -0.80, 0.53)},
+            			{0.535, Vector3.new(-8.01, 20.34, 102.84), 145.3, Vector3.new(6.1, 27.7, -13.0), "R", Vector3.new(-0.29, -0.85, 0.43)},
+            			{0.570, Vector3.new(-7.85, 21.14, 102.49), 169.5, Vector3.new(4.1, 21.2, -8.7), "R", Vector3.new(-0.10, -0.85, 0.52)},
+            			{0.573, Vector3.new(-7.85, 21.14, 102.49), 169.5, Vector3.new(4.1, 21.2, -8.7), "R", Vector3.new(-0.10, -0.85, 0.52)},
+            			{0.592, Vector3.new(-7.79, 21.61, 102.38), 177.6, Vector3.new(4.1, 36.5, -8.7), "J", Vector3.new(-0.02, -0.85, 0.52)},
+            			{0.601, Vector3.new(-7.73, 22.32, 102.24), 178.9, Vector3.new(2.8, 32.4, -6.0), "F", Vector3.new(-0.01, -0.85, 0.52)},
+            			{0.656, Vector3.new(-7.67, 23.28, 102.12), 179.2, Vector3.new(0.8, 25.9, -1.7), "F", Vector3.new(-0.01, -0.85, 0.52)},
+            			{0.672, Vector3.new(-7.66, 24.02, 102.15), 179.0, Vector3.new(0.0, 19.4, 3.0), "F", Vector3.new(-0.01, -0.86, 0.52)},
+            			{0.719, Vector3.new(-7.66, 24.72, 102.32), -179.8, Vector3.new(-0.0, 9.5, 3.4), "F", Vector3.new(0.00, -0.86, 0.52)},
+            			{0.767, Vector3.new(-7.66, 24.93, 102.49), -177.7, Vector3.new(0.1, -0.3, 3.4), "F", Vector3.new(0.02, -0.86, 0.52)},
+            			{0.809, Vector3.new(-7.65, 24.73, 102.63), -177.6, Vector3.new(0.1, -8.4, 3.4), "F", Vector3.new(0.02, -0.86, 0.52)},
+            			{0.832, Vector3.new(-7.65, 24.78, 102.70), -177.6, Vector3.new(0.1, 11.3, 2.4), "L", Vector3.new(0.02, -0.86, 0.52)},
+            			{0.866, Vector3.new(-7.65, 25.09, 102.78), -177.6, Vector3.new(0.1, 6.7, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+            			{0.931, Vector3.new(-7.64, 25.35, 102.94), -177.5, Vector3.new(0.1, 2.3, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+            			{0.966, Vector3.new(-7.64, 25.44, 103.02), -177.5, Vector3.new(0.1, 2.5, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+            			{1.001, Vector3.new(-7.63, 25.52, 103.10), -177.5, Vector3.new(0.1, 2.5, 2.4), "R", Vector3.new(0.02, -0.86, 0.52)},
+            			{1.049, Vector3.new(-7.63, 25.61, 103.11), -177.5, Vector3.new(0.0, 0.8, 0.0), "R", Vector3.new(0.02, -0.86, 0.52)},
+            			{1.099, Vector3.new(-7.63, 25.62, 103.11), -177.4, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(0.02, -0.86, 0.52)},
+            		}
+            	},
+            	{
+            		num = 2,
+            		id = "Motion2",
+            		displayName = "الحركة الثانية",
+            		refAnchorPos = Vector3.new(-48.10, 8.45, 105.50),
+            		refStandPos = Vector3.new(-47.91, 8.70, 105.19),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = true,
+            		allowXCancel = false,
+            		matchPart = MatchAnchorPart4,
+            		frames = {
+            			{0.000, Vector3.new(-47.91, 11.70, 105.19), 179.4, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
+            			{0.035, Vector3.new(-47.91, 11.70, 105.19), 179.4, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
+            			{0.084, Vector3.new(-47.90, 11.70, 104.55), 179.4, Vector3.new(0.2, 0.0, -17.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
+            			{0.120, Vector3.new(-47.90, 11.70, 103.98), 179.4, Vector3.new(0.2, 0.0, -17.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
+            			{0.121, Vector3.new(-47.90, 11.70, 103.98), 179.4, Vector3.new(0.2, 0.0, -17.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
+            			{0.138, Vector3.new(-47.89, 12.32, 103.70), 179.3, Vector3.new(0.2, 35.7, -17.0), "J", Vector3.new(-0.01, -0.90, 0.44)},
+            			{0.152, Vector3.new(-47.89, 12.88, 103.41), 173.7, Vector3.new(0.2, 32.4, -17.0), "F", Vector3.new(-0.01, -0.89, 0.45)},
+            			{0.200, Vector3.new(-47.87, 14.23, 102.56), 170.9, Vector3.new(0.4, 22.6, -17.0), "F", Vector3.new(-0.01, -0.88, 0.48)},
+            			{0.201, Vector3.new(-47.87, 14.23, 102.56), 170.9, Vector3.new(0.4, 22.6, -17.0), "F", Vector3.new(-0.01, -0.88, 0.48)},
+            			{0.233, Vector3.new(-47.86, 14.86, 102.00), -174.1, Vector3.new(0.4, 16.1, -17.0), "F", Vector3.new(-0.01, -0.87, 0.50)},
+            			{0.285, Vector3.new(-47.84, 15.40, 101.34), 178.8, Vector3.new(0.2, 6.3, -9.8), "F", Vector3.new(-0.01, -0.87, 0.50)},
+            			{0.300, Vector3.new(-47.84, 15.47, 101.20), 178.8, Vector3.new(0.2, 3.0, -7.5), "F", Vector3.new(-0.01, -0.87, 0.50)},
+            			{0.319, Vector3.new(-47.84, 16.04, 101.20), 178.8, Vector3.new(0.0, 32.7, 0.0), "F", Vector3.new(-0.01, -0.87, 0.50)},
+            			{0.370, Vector3.new(-47.84, 17.41, 101.39), 178.9, Vector3.new(-0.1, 22.9, 7.1), "F", Vector3.new(-0.01, -0.87, 0.50)},
+            			{0.401, Vector3.new(-47.85, 18.05, 101.72), 179.4, Vector3.new(-0.2, 16.4, 11.9), "F", Vector3.new(-0.00, -0.87, 0.50)},
+            			{0.450, Vector3.new(-47.86, 18.61, 102.49), 179.5, Vector3.new(-0.1, 6.6, 17.0), "F", Vector3.new(-0.00, -0.87, 0.50)},
+            			{0.477, Vector3.new(-47.86, 18.68, 102.77), 179.5, Vector3.new(-0.1, 3.3, 17.0), "F", Vector3.new(-0.00, -0.87, 0.50)},
+            			{0.517, Vector3.new(-47.88, 18.62, 103.35), 170.1, Vector3.new(-1.8, -4.4, 5.9), "F", Vector3.new(-0.12, -0.84, 0.54)},
+            			{0.520, Vector3.new(-47.88, 18.62, 103.35), 170.1, Vector3.new(-1.8, -4.4, 5.9), "F", Vector3.new(-0.12, -0.84, 0.54)},
+            			{0.540, Vector3.new(-47.88, 19.43, 103.31), 141.3, Vector3.new(1.4, 41.4, -7.3), "L", Vector3.new(-0.34, -0.84, 0.43)},
+            			{0.571, Vector3.new(-47.62, 20.40, 102.93), 141.4, Vector3.new(8.2, 23.8, -10.9), "R", Vector3.new(-0.30, -0.88, 0.38)},
+            			{0.601, Vector3.new(-47.40, 21.07, 102.64), 171.5, Vector3.new(5.3, 17.3, -7.1), "R", Vector3.new(-0.08, -0.85, 0.52)},
+            			{0.619, Vector3.new(-47.33, 21.32, 102.54), 177.6, Vector3.new(3.9, 13.7, -5.4), "R", Vector3.new(-0.02, -0.85, 0.53)},
+            			{0.637, Vector3.new(-47.26, 21.93, 102.45), 179.2, Vector3.new(3.9, 35.7, -5.4), "J", Vector3.new(-0.01, -0.85, 0.53)},
+            			{0.650, Vector3.new(-47.21, 22.49, 102.38), 178.9, Vector3.new(2.5, 32.4, -3.5), "F", Vector3.new(-0.01, -0.85, 0.53)},
+            			{0.684, Vector3.new(-47.18, 23.45, 102.33), 178.8, Vector3.new(0.1, 25.9, -0.1), "F", Vector3.new(-0.01, -0.85, 0.53)},
+            			{0.720, Vector3.new(-47.18, 24.19, 102.41), 178.8, Vector3.new(-0.1, 19.4, 3.4), "F", Vector3.new(-0.01, -0.85, 0.53)},
+            			{0.721, Vector3.new(-47.18, 24.19, 102.41), 178.8, Vector3.new(-0.1, 19.4, 3.4), "F", Vector3.new(-0.01, -0.85, 0.53)},
+            			{0.735, Vector3.new(-47.18, 24.28, 102.44), 179.0, Vector3.new(-0.0, 2.7, 1.0), "C", Vector3.new(-0.01, -0.84, 0.54)},
+            			{0.783, Vector3.new(-47.18, 24.40, 102.44), 179.5, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.801, Vector3.new(-47.18, 24.40, 102.47), 179.5, Vector3.new(-0.0, -0.9, 2.4), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.818, Vector3.new(-47.18, 24.35, 102.52), 179.5, Vector3.new(-0.0, -4.2, 3.4), "F", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.850, Vector3.new(-47.18, 24.26, 102.61), 179.5, Vector3.new(-0.0, 2.2, 1.0), "C", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.867, Vector3.new(-47.18, 24.27, 102.65), 179.5, Vector3.new(-0.0, -1.1, 3.2), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.883, Vector3.new(-47.18, 24.21, 102.71), 179.5, Vector3.new(-0.0, -4.4, 3.4), "F", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.900, Vector3.new(-47.19, 24.51, 102.75), 179.5, Vector3.new(-0.0, 21.6, 2.4), "L", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.934, Vector3.new(-47.19, 25.04, 102.83), 179.6, Vector3.new(-0.0, 10.6, 2.4), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{0.984, Vector3.new(-47.19, 25.34, 102.95), 179.6, Vector3.new(-0.0, 3.7, 2.4), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{1.034, Vector3.new(-47.19, 25.48, 103.07), 179.6, Vector3.new(-0.0, 2.5, 2.4), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{1.067, Vector3.new(-47.19, 25.57, 103.15), 179.6, Vector3.new(-0.0, 2.4, 2.4), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{1.117, Vector3.new(-47.19, 25.65, 103.16), 179.7, Vector3.new(-0.0, 0.8, 0.0), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            			{1.167, Vector3.new(-47.19, 25.67, 103.16), 179.8, Vector3.new(-0.0, 0.1, 0.0), "R", Vector3.new(-0.00, -0.84, 0.54)},
+            		}
+            	},
+            	{
+            		num = 3,
+            		id = "Motion3",
+            		displayName = "الحركة الثالثة",
+            		refAnchorPos = Vector3.new(-39.61, 5.20, 121.71),
+            		refStandPos = Vector3.new(-39.98, 5.70, 120.59),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		allowXCancel = true,
+            		matchPart = MatchAnchorFloor9,
+            		frames = {
+            			{0.000, Vector3.new(-39.98, 8.70, 120.59), -88.6, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.034, Vector3.new(-39.98, 8.70, 120.59), -88.6, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.083, Vector3.new(-39.34, 8.67, 120.57), -88.6, Vector3.new(17.0, -2.9, -0.4), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.133, Vector3.new(-38.49, 8.39, 120.55), -88.6, Vector3.new(17.0, -6.1, -0.4), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.183, Vector3.new(-37.64, 8.25, 120.53), -88.6, Vector3.new(17.0, -6.5, -0.4), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.233, Vector3.new(-36.79, 8.18, 120.51), -88.6, Vector3.new(17.0, 0.8, -0.4), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.269, Vector3.new(-36.59, 8.23, 120.50), -88.6, Vector3.new(4.3, 1.6, -0.2), "R", Vector3.new(0.35, 0.94, -0.01)},
+            			{0.315, Vector3.new(-36.58, 8.24, 120.50), -88.9, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.36, 0.93, -0.01)},
+            			{0.335, Vector3.new(-36.58, 8.24, 120.50), -88.9, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.36, 0.93, -0.01)},
+            			{0.366, Vector3.new(-36.58, 8.26, 120.50), -89.1, Vector3.new(-0.0, 0.6, 0.0), "R", Vector3.new(0.37, 0.93, -0.01)},
+            			{0.385, Vector3.new(-36.62, 8.88, 120.50), -89.4, Vector3.new(-0.0, 35.7, 0.0), "J", Vector3.new(0.37, 0.93, -0.01)},
+            			{0.400, Vector3.new(-36.62, 9.44, 120.50), -89.2, Vector3.new(-0.0, 32.4, 0.0), "F", Vector3.new(0.37, 0.93, -0.01)},
+            			{0.450, Vector3.new(-36.62, 10.80, 120.50), -89.2, Vector3.new(-0.0, 22.6, 0.0), "F", Vector3.new(0.37, 0.93, -0.01)},
+            			{0.511, Vector3.new(-36.62, 11.80, 120.50), -89.2, Vector3.new(-0.0, 10.4, 0.0), "F", Vector3.new(0.37, 0.93, -0.01)},
+            			{0.551, Vector3.new(-36.62, 12.05, 120.50), -89.8, Vector3.new(-0.0, 2.2, 0.0), "F", Vector3.new(0.37, 0.93, -0.00)},
+            			{0.584, Vector3.new(-36.80, 11.95, 120.57), -104.8, Vector3.new(-0.3, -7.7, 0.2), "L", Vector3.new(0.37, 0.92, 0.10)},
+            			{0.585, Vector3.new(-36.80, 11.95, 120.57), -104.8, Vector3.new(-0.3, -7.7, 0.2), "L", Vector3.new(0.37, 0.92, 0.10)},
+            			{0.622, Vector3.new(-37.33, 11.51, 120.50), -139.4, Vector3.new(-7.2, -15.0, -1.9), "R", Vector3.new(0.38, 0.81, 0.44)},
+            			{0.636, Vector3.new(-37.42, 11.98, 120.47), -137.1, Vector3.new(-7.2, 36.5, -1.9), "J", Vector3.new(0.40, 0.81, 0.43)},
+            			{0.651, Vector3.new(-37.55, 12.55, 120.42), -116.2, Vector3.new(-8.1, 33.3, -4.1), "F", Vector3.new(0.51, 0.81, 0.31)},
+            			{0.700, Vector3.new(-38.12, 13.95, 120.14), -96.6, Vector3.new(-14.3, 23.4, -5.3), "F", Vector3.new(0.61, 0.78, 0.15)},
+            			{0.701, Vector3.new(-38.12, 13.95, 120.14), -96.6, Vector3.new(-14.3, 23.4, -5.3), "F", Vector3.new(0.61, 0.78, 0.15)},
+            			{0.750, Vector3.new(-38.86, 14.86, 119.94), -96.0, Vector3.new(-12.4, 13.6, -3.1), "F", Vector3.new(0.61, 0.78, 0.13)},
+            			{0.769, Vector3.new(-39.08, 15.09, 119.88), -91.7, Vector3.new(-9.5, 9.5, -2.4), "F", Vector3.new(0.61, 0.78, 0.12)},
+            			{0.800, Vector3.new(-39.29, 15.27, 119.83), -98.3, Vector3.new(-5.4, 3.8, -1.4), "F", Vector3.new(0.61, 0.79, 0.09)},
+            			{0.834, Vector3.new(-39.29, 16.35, 119.83), -95.9, Vector3.new(0.0, 29.5, 0.0), "F", Vector3.new(0.61, 0.79, 0.06)},
+            			{0.866, Vector3.new(-39.21, 17.21, 119.84), -95.8, Vector3.new(3.4, 22.9, 0.3), "F", Vector3.new(0.61, 0.79, 0.06)},
+            			{0.916, Vector3.new(-39.04, 18.09, 119.86), -95.8, Vector3.new(3.4, 13.1, 0.3), "F", Vector3.new(0.61, 0.79, 0.06)},
+            			{0.966, Vector3.new(-38.87, 18.48, 119.87), -95.1, Vector3.new(3.4, 3.3, 0.3), "F", Vector3.new(0.61, 0.79, 0.05)},
+            			{1.016, Vector3.new(-38.72, 18.46, 119.89), -94.8, Vector3.new(1.6, 2.0, 0.1), "C", Vector3.new(0.61, 0.79, 0.05)},
+            			{1.067, Vector3.new(-38.71, 18.58, 119.89), -94.8, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.61, 0.79, 0.05)},
+            			{1.116, Vector3.new(-38.71, 18.70, 119.89), -94.8, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.61, 0.79, 0.05)},
+            			{1.166, Vector3.new(-38.71, 18.82, 119.89), -94.7, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.61, 0.79, 0.05)},
+            			{1.216, Vector3.new(-38.71, 18.94, 119.89), -94.5, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.62, 0.79, 0.05)},
+            			{1.265, Vector3.new(-38.71, 19.06, 119.89), -94.4, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.62, 0.79, 0.05)},
+            			{1.316, Vector3.new(-38.71, 19.18, 119.89), -94.2, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.62, 0.78, 0.05)},
+            			{1.365, Vector3.new(-38.71, 19.30, 119.89), -94.0, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.62, 0.78, 0.04)},
+            			{1.418, Vector3.new(-38.71, 19.42, 119.89), -93.8, Vector3.new(0.0, 2.4, 0.0), "C", Vector3.new(0.63, 0.78, 0.04)},
+            			{1.467, Vector3.new(-38.69, 19.50, 119.89), -96.6, Vector3.new(2.4, -0.9, 0.2), "R", Vector3.new(0.65, 0.75, 0.08)},
+            			{1.484, Vector3.new(-38.63, 19.45, 119.89), -99.7, Vector3.new(3.4, -4.2, 0.4), "F", Vector3.new(0.67, 0.74, 0.12)},
+            			{1.502, Vector3.new(-38.60, 19.48, 119.90), -104.8, Vector3.new(1.0, 2.3, 0.1), "C", Vector3.new(0.68, 0.71, 0.18)},
+            			{1.517, Vector3.new(-38.56, 19.48, 119.91), -111.2, Vector3.new(3.1, -1.0, 0.8), "R", Vector3.new(0.68, 0.68, 0.26)},
+            			{1.535, Vector3.new(-38.49, 19.43, 119.93), -119.1, Vector3.new(5.3, -4.3, 1.7), "F", Vector3.new(0.67, 0.64, 0.38)},
+            			{1.552, Vector3.new(-38.47, 19.59, 119.94), -135.7, Vector3.new(0.1, 11.6, 0.0), "C", Vector3.new(0.58, 0.55, 0.60)},
+            			{1.567, Vector3.new(-38.40, 20.12, 120.01), -153.0, Vector3.new(7.2, 34.2, 7.4), "R", Vector3.new(0.42, 0.45, 0.79)},
+            			{1.603, Vector3.new(-38.20, 20.86, 120.50), 168.3, Vector3.new(3.2, 13.2, 16.7), "R", Vector3.new(-0.18, 0.17, 0.97)},
+            			{1.650, Vector3.new(-38.16, 21.15, 120.70), 128.9, Vector3.new(0.0, 1.9, 0.0), "R", Vector3.new(-0.77, -0.07, 0.64)},
+            			{1.699, Vector3.new(-38.16, 21.19, 120.70), 116.8, Vector3.new(0.0, 0.4, 0.0), "R", Vector3.new(-0.89, -0.13, 0.45)},
+            			{1.750, Vector3.new(-38.16, 21.20, 120.70), 116.4, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(-0.89, -0.13, 0.44)},
+            		}
+            	}
+            }
+
+            local function GetCachedMotionRig()
+                local char = Player.Character
+                if char ~= cachedMotionChar or not cachedMotionHrp or not cachedMotionHrp.Parent or not cachedMotionHum or not cachedMotionHum.Parent then
+                    cachedMotionChar = char
+                    if char then
+                        cachedMotionHrp = char:FindFirstChild("HumanoidRootPart")
+                        cachedMotionHum = char:FindFirstChildOfClass("Humanoid")
+                    else
+                        cachedMotionHrp = nil
+                        cachedMotionHum = nil
+                    end
+                end
+                return cachedMotionHrp, cachedMotionHum
+            end
+
+            local function StopMotionMonitor()
+                motionMonitorToken = motionMonitorToken + 1
+                activeMotionStandSpot = nil
+            end
+
+            local activeReplayInterruptConns = {}
+            local CAM_SYNC_BIND_NAME = "GhostMotionCamSyncHumanV24"
+            local camSyncActive = false
+            local camSyncTargetLook = nil
+            local camSyncTargetYaw = 0
+            local camSyncCurYaw = 0
+            local camSyncCurPitch = 0
+            local camSyncStartedAt = 0
+            local camSyncAligned = false
+
+            local function LookVecToYawPitch(vec)
+                local u = (vec and vec.Magnitude > 0.001) and vec.Unit or Vector3.new(0, 0, -1)
+                local y = math.atan2(-u.X, -u.Z)
+                local p = math.asin(math.clamp(u.Y, -0.992, 0.992))
+                return y, p
+            end
+
+            local function YawPitchToLookVec(yawRad, pitchRad)
+                local cp = math.cos(pitchRad)
+                return Vector3.new(-math.sin(yawRad) * cp, math.sin(pitchRad), -math.cos(yawRad) * cp)
+            end
+
+            local function StopMotionCameraSync()
+                camSyncActive = false
+                camSyncTargetLook = nil
+                camSyncAligned = false
+                pcall(function()
+                    RunService:UnbindFromRenderStep(CAM_SYNC_BIND_NAME)
+                end)
+            end
+
+            local function StartMotionCameraSync(initialLook, initialYaw)
+                StopMotionCameraSync()
+                local cam = workspace.CurrentCamera
+                local startLook = (cam and cam.CFrame.LookVector) or Vector3.new(0, 0, -1)
+                camSyncTargetLook = (initialLook and initialLook.Magnitude > 0.01) and initialLook.Unit or startLook
+                camSyncCurYaw, camSyncCurPitch = LookVecToYawPitch(startLook)
+                camSyncTargetYaw = initialYaw or 0
+                camSyncStartedAt = os.clock()
+                camSyncAligned = false
+                camSyncActive = true
+
+                RunService:BindToRenderStep(CAM_SYNC_BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function(dt)
+                    if not camSyncActive or not isMotionReplaying then return end
+                    local c = workspace.CurrentCamera
+                    local hrpNow = cachedMotionHrp
+                    if not c or not hrpNow or not hrpNow.Parent or not camSyncTargetLook then return end
+
+                    local look
+                    if camSyncAligned then
+                        -- بعد ما الكاميرا تاخد وضعيتها في البداية، تمشي بالسرعة الأصلية المتسجلة 100% بدون أي تبطيء (ممتازة للول هوب)
+                        look = camSyncTargetLook
+                    else
+                        local stepDt = math.clamp(dt, 0.001, 0.05)
+                        local tgtYaw, tgtPitch = LookVecToYawPitch(camSyncTargetLook)
+                        local dYaw = ((tgtYaw - camSyncCurYaw + math.pi) % (2 * math.pi)) - math.pi
+                        local dPitch = tgtPitch - camSyncCurPitch
+                        local angErr = math.sqrt(dYaw * dYaw + dPitch * dPitch)
+
+                        if angErr <= math.rad(4.0) then
+                            camSyncAligned = true
+                            look = camSyncTargetLook
+                        else
+                            -- تحريك كاميرا طبيعي ناعم في بداية الحركة فقط لحد ما تاخد الوضعية الصح
+                            local age = os.clock() - camSyncStartedAt
+                            local accelRamp = math.clamp(0.28 + (age / 0.06) * 0.72, 0.28, 1.0)
+                            local smoothRate = 11.5
+                            local maxAngularSpeed = math.rad(460) * accelRamp
+
+                            local desiredStep = angErr * (1 - math.exp(-smoothRate * stepDt))
+                            local maxStep = maxAngularSpeed * stepDt
+                            local step = math.min(desiredStep, maxStep)
+                            local ratio = math.clamp(step / angErr, 0, 1)
+
+                            camSyncCurYaw = camSyncCurYaw + dYaw * ratio
+                            camSyncCurPitch = math.clamp(camSyncCurPitch + dPitch * ratio, -math.rad(82), math.rad(82))
+                            look = YawPitchToLookVec(camSyncCurYaw, camSyncCurPitch)
+                        end
+                    end
+
+                    local focusPos = c.Focus.Position
+                    local dist = (c.CFrame.Position - focusPos).Magnitude
+
+                    local upVec = Vector3.new(0, 1, 0)
+                    if math.abs(look.Y) > 0.995 then
+                        local yRad = math.rad(camSyncTargetYaw or 0)
+                        upVec = Vector3.new(-math.sin(yRad), 0, -math.cos(yRad))
+                    end
+
+                    if dist < 0.85 then
+                        local camPos = c.CFrame.Position
+                        c.CFrame = CFrame.lookAt(camPos, camPos + look, upVec)
+                    else
+                        local camPos = focusPos - (look * dist)
+                        c.CFrame = CFrame.lookAt(camPos, focusPos, upVec)
+                    end
+                end)
+            end
+
+            local function ClearReplayInterruptConns()
+                for _, c in ipairs(activeReplayInterruptConns) do
+                    pcall(function() c:Disconnect() end)
+                end
+                activeReplayInterruptConns = {}
+            end
+
+            local function ReleaseVirtualSpace()
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+                end)
+            end
+
+            local BLOCK_MOVE_KEYS_ACTION = "GhostMotion14BlockMoveKeysV10"
+            local isMoveKeysBlocked = false
+
+            local function BindWallhopMoveKeyBlock()
+                if isMoveKeysBlocked then return end
+                isMoveKeysBlocked = true
+                pcall(function()
+                    ContextActionService:BindActionAtPriority(
+                        BLOCK_MOVE_KEYS_ACTION,
+                        function()
+                            return Enum.ContextActionResult.Sink
+                        end,
+                        false,
+                        Enum.ContextActionPriority.High.Value + 500,
+                        Enum.KeyCode.W,
+                        Enum.KeyCode.S,
+                        Enum.KeyCode.A,
+                        Enum.KeyCode.D,
+                        Enum.KeyCode.Up,
+                        Enum.KeyCode.Down,
+                        Enum.KeyCode.Left,
+                        Enum.KeyCode.Right
+                    )
+                end)
+            end
+
+            local function UnbindWallhopMoveKeyBlock()
+                if not isMoveKeysBlocked then return end
+                isMoveKeysBlocked = false
+                pcall(function()
+                    ContextActionService:UnbindAction(BLOCK_MOVE_KEYS_ACTION)
+                end)
+            end
+
+            local function ReadFTFBool(container, key)
+                if not container then return false end
+                local val = container:FindFirstChild(key)
+                return val and val:IsA("BoolValue") and val.Value == true
+            end
+
+            local function ReadFTFNum(container, key)
+                if not container then return nil end
+                local val = container:FindFirstChild(key)
+                if val and (val:IsA("NumberValue") or val:IsA("IntValue")) then
+                    return val.Value
+                end
+                return nil
+            end
+
+            local function IsConstraintTyingToOther(desc, myChar)
+                if desc:IsA("BallSocketConstraint") or desc:IsA("RopeConstraint") then
+                    return true
+                end
+                if desc:IsA("Weld") or desc:IsA("WeldConstraint") then
+                    local p0 = desc.Part0
+                    local p1 = desc.Part1
+                    if p0 and p1 then
+                        local in0 = p0:IsDescendantOf(myChar)
+                        local in1 = p1:IsDescendantOf(myChar)
+                        if in0 ~= in1 then
+                            local other = in0 and p1 or p0
+                            local otherModel = other:FindFirstAncestorOfClass("Model")
+                            if otherModel and otherModel:FindFirstChildOfClass("Humanoid") then
+                                return true
+                            end
+                        end
+                    end
+                end
+                return false
+            end
+
+            local function IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth)
+                if not char or not char.Parent or not hrp or not hrp.Parent or not hum or not hum.Parent then return true end
+                if hrp.Anchored then return true end
+                if hum.Health <= 0 or (startHealth and hum.Health < startHealth - 0.5) then return true end
+                if hum.PlatformStand or hum.Sit then return true end
+                if startWalkSpeed and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then return true end
+
+                local st = hum:GetState()
+                if st == Enum.HumanoidStateType.Ragdoll
+                    or st == Enum.HumanoidStateType.FallingDown
+                    or st == Enum.HumanoidStateType.Physics
+                    or st == Enum.HumanoidStateType.Seated
+                    or st == Enum.HumanoidStateType.Dead
+                    or st == Enum.HumanoidStateType.GettingUp then
+                    return true
+                end
+
+                if stats then
+                    if ReadFTFBool(stats, "Ragdoll")
+                        or ReadFTFBool(stats, "IsRagdoll")
+                        or ReadFTFBool(stats, "Captured")
+                        or ReadFTFBool(stats, "Frozen") then
+                        return true
+                    end
+                    local curStatHp = ReadFTFNum(stats, "Health")
+                    if startStatsHealth and curStatHp and curStatHp < startStatsHealth - 0.5 then
+                        return true
+                    end
+                end
+
+                if char:GetAttribute("Ragdoll") == true
+                    or char:GetAttribute("Downed") == true
+                    or char:GetAttribute("Stunned") == true
+                    or char:GetAttribute("Knocked") == true then
+                    return true
+                end
+
+                return false
+            end
+
+            -- فحص لو فيه باب مقفول (DoorBoard) قدام الشخصية مباشرة يمنع المرور
+            local function IsBlockedByClosedDoor(char, fromPos, toPos)
+                local dir = toPos - fromPos
+                if dir.Magnitude < 0.08 then return false end
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances = {char}
+                params.IgnoreWater = true
+                local res = workspace:Raycast(fromPos, dir, params)
+                if res and res.Instance and res.Instance:IsA("BasePart") then
+                    if res.Instance.Name == "DoorBoard" and res.Instance.CanCollide then
+                        return true
+                    end
+                end
+                return false
+            end
+
+            -- اكتشاف دبل جامب FTF الحقيقي في الفريمات (F -> F أو F -> J مع قفزة سرعة مفاجئة لأعلى)
+            local function IsDoubleJumpTransition(f1, f2)
+                return f1[5] == "F"
+                    and (f2[5] == "F" or f2[5] == "J")
+                    and (f2[4].Y - f1[4].Y >= 14)
+                    and (f2[4].Y >= 18)
+            end
+
+            local function CancelMotionReplay(interruptedByGame, reasonMsg, reasonColor)
+                StopMotionCameraSync()
+                ClearReplayInterruptConns()
+                ReleaseVirtualSpace()
+                UnbindWallhopMoveKeyBlock()
+                isHoldingLoopX = false
+                startedByCurrentXPress = false
+                lastMotion2XTapTime = 0
+
+                if not isMotionReplaying then
+                    currentReplayMotion = nil
+                    return
+                end
+                isMotionReplaying = false
+                currentReplayMotion = nil
+                motionReplayToken = motionReplayToken + 1
+
+                local _, hum = GetCachedMotionRig()
+                if hum and hum.Parent then
+                    pcall(function()
+                        hum:Move(Vector3.zero, false)
+                        if interruptedByGame then
+                            hum.AutoRotate = true
+                        else
+                            hum.AutoRotate = savedMotionAutoRotate
+                        end
+                    end)
+                end
+
+                if reasonMsg then
+                    SetStatus(reasonMsg, reasonColor or goldColor)
+                end
+            end
+
+            local function ClearAllMotionSpots()
+                motionScanToken = motionScanToken + 1
+                motionHoldStartToken = motionHoldStartToken + 1
+                StopMotionMonitor()
+                for _, spot in ipairs(activeMotionSpots) do
+                    if spot.discPart then pcall(function() spot.discPart:Destroy() end) end
+                    if spot.bb then pcall(function() spot.bb:Destroy() end) end
+                end
+                activeMotionSpots = {}
+                activeMotionStandSpot = nil
+            end
+
+            local function SetSpotRendered(spot, visible)
+                if spot.isVisible == visible then return end
+                spot.isVisible = visible
+                if visible then
+                    if spot.discPart then spot.discPart.Parent = workspace end
+                    if spot.bb then spot.bb.Enabled = true end
+                else
+                    if spot.bb then spot.bb.Enabled = false end
+                    if spot.discPart then spot.discPart.Parent = nil end
+                end
+            end
+
+            local function ApplyMotionCirclesVisibility()
+                if hideMotionCircles then
+                    for _, spot in ipairs(activeMotionSpots) do
+                        SetSpotRendered(spot, false)
+                    end
+                end
+            end
+
+            local function StartMotionMonitor()
+                motionMonitorToken = motionMonitorToken + 1
+                local myToken = motionMonitorToken
+
+                task.spawn(function()
+                    while homesteadMotionsEnabled and motionMonitorToken == myToken do
+                        if #activeMotionSpots > 0 and not isMotionReplaying then
+                            local hrp, hum = GetCachedMotionRig()
+                            if not hrp or not hum or hum.Health <= 0 then
+                                activeMotionStandSpot = nil
+                                for _, spot in ipairs(activeMotionSpots) do
+                                    SetSpotRendered(spot, false)
+                                    spot.isOnSpot = false
+                                end
+                            else
+                                local px, py, pz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
+                                local newStandSpot = nil
+
+                                for _, spot in ipairs(activeMotionSpots) do
+                                    local sp = spot.standPos
+                                    local dx = px - sp.X
+                                    local dz = pz - sp.Z
+                                    local distSq = dx * dx + dz * dz
+                                    local dy = py - sp.Y
+
+                                    local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
+                                    local shouldShow = inShowRange and (not hideMotionCircles)
+                                    SetSpotRendered(spot, shouldShow)
+
+                                    local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
+                                    if standing ~= spot.isOnSpot then
+                                        spot.isOnSpot = standing
+                                        local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
+                                        spot.discPart.Color = col
+                                        spot.dot.BackgroundColor3 = col
+                                        if standing then
+                                            if spot.motion.requireHoldToStart then
+                                                spot.dot.Size = UDim2.new(0, 68, 0, 26)
+                                                spot.label.Text = spot.numStr .. " | هولد X"
+                                            else
+                                                spot.dot.Size = UDim2.new(0, 48, 0, 26)
+                                                spot.label.Text = spot.numStr .. " | X"
+                                            end
+                                            spot.label.TextColor3 = Color3.fromRGB(10, 15, 25)
+                                        else
+                                            spot.dot.Size = UDim2.new(0, 26, 0, 26)
+                                            spot.label.Text = spot.numStr
+                                            spot.label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                                        end
+                                    end
+
+                                    if standing then
+                                        newStandSpot = spot
+                                    end
+                                end
+
+                                activeMotionStandSpot = newStandSpot
+                            end
+                        elseif isMotionReplaying then
+                            for _, spot in ipairs(activeMotionSpots) do
+                                SetSpotRendered(spot, false)
+                            end
+                        end
+
+                        task.wait(MOTION_CHECK_INTERVAL)
+                    end
+                end)
+            end
+
+            local function FindAllAnchorsFast(root)
+                local found = {}
+                local missingCount = #HOMESTEAD_MOTIONS
+
+                local boxParams = OverlapParams.new()
+                boxParams.FilterType = Enum.RaycastFilterType.Include
+                boxParams.FilterDescendantsInstances = {root}
+
+                for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                    local ok, parts = pcall(function()
+                        return workspace:GetPartBoundsInBox(CFrame.new(motion.refAnchorPos), Vector3.new(6, 6, 6), boxParams)
+                    end)
+                    if ok and parts then
+                        local bestPart, bestDist = nil, math.huge
+                        for _, d in ipairs(parts) do
+                            if d:IsA("BasePart") and not d:IsA("Terrain") and motion.matchPart(d) then
+                                local dist = (d.Position - motion.refAnchorPos).Magnitude
+                                if dist < bestDist then
+                                    bestDist = dist
+                                    bestPart = d
+                                end
+                            end
+                        end
+                        if bestPart then
+                            found[i] = bestPart
+                            missingCount = missingCount - 1
+                        end
+                    end
+                end
+
+                if missingCount > 0 then
+                    local bestDists = {}
+                    local descendants = root:GetDescendants()
+                    for idx = 1, #descendants do
+                        local d = descendants[idx]
+                        if d:IsA("BasePart") and not d:IsA("Terrain") then
+                            for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                                if not found[i] and motion.matchPart(d) then
+                                    local dist = (d.Position - motion.refAnchorPos).Magnitude
+                                    if not bestDists[i] or dist < bestDists[i] then
+                                        bestDists[i] = dist
+                                        found[i] = d
+                                    end
+                                end
+                            end
+                        end
+                        if idx % 400 == 0 then
+                            RunService.Heartbeat:Wait()
+                            if not homesteadMotionsEnabled then return nil end
+                        end
+                    end
+                end
+
+                return found
+            end
+
+            local function CreateAllMotionSpots()
+                ClearAllMotionSpots()
+                if not homesteadMotionsEnabled then return end
+
+                motionScanToken = motionScanToken + 1
+                local myScanToken = motionScanToken
+
+                task.spawn(function()
+                    local root = GetActiveMapRoot()
+                    local isHomesteadName = string.find(root.Name:lower(), "homestead", 1, true) ~= nil
+                    local anchors = FindAllAnchorsFast(root)
+
+                    if not anchors or not homesteadMotionsEnabled or motionScanToken ~= myScanToken then
+                        return
+                    end
+
+                    for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                        local anchorPart = anchors[i]
+                        if anchorPart or isHomesteadName then
+                            local anchorPos = anchorPart and anchorPart.Position or motion.refAnchorPos
+                            local mapDelta = anchorPos - motion.refAnchorPos
+                            local standOffset = motion.refStandPos - motion.refAnchorPos
+                            local standPos = anchorPos + standOffset
+                            local numStr = tostring(motion.num or i)
+
+                            local disc = Instance.new("Part")
+                            disc.Name = "GhostSpot_" .. numStr .. "_" .. motion.id
+                            disc.Shape = Enum.PartType.Cylinder
+                            disc.Size = Vector3.new(0.14, 1.55, 1.55)
+                            disc.CFrame = CFrame.new(standPos + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90))
+                            disc.Anchored = true
+                            disc.CanCollide = false
+                            disc.CanQuery = false
+                            disc.CanTouch = false
+                            disc.CastShadow = false
+                            disc.Material = Enum.Material.SmoothPlastic
+                            disc.Color = MOTION_COLOR_RED
+                            disc.Transparency = 0.2
+                            disc.Parent = nil
+
+                            local bb = Instance.new("BillboardGui")
+                            bb.Name = "GhostSpotDot_" .. numStr .. "_" .. motion.id
+                            bb.Adornee = disc
+                            bb.Size = UDim2.new(0, 74, 0, 34)
+                            bb.StudsOffset = Vector3.new(0, 0.9, 0)
+                            bb.AlwaysOnTop = true
+                            bb.MaxDistance = 14
+                            bb.LightInfluence = 0
+                            bb.Active = false
+                            bb.Enabled = false
+                            bb.Parent = MotionDotsFolder
+
+                            local dot = Instance.new("Frame")
+                            dot.Size = UDim2.new(0, 26, 0, 26)
+                            dot.Position = UDim2.new(0.5, 0, 0.5, 0)
+                            dot.AnchorPoint = Vector2.new(0.5, 0.5)
+                            dot.BackgroundColor3 = MOTION_COLOR_RED
+                            dot.BorderSizePixel = 0
+                            dot.Parent = bb
+                            Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+                            local dotStroke = Instance.new("UIStroke", dot)
+                            dotStroke.Color = Color3.fromRGB(0, 0, 0)
+                            dotStroke.Thickness = 2
+
+                            local dotText = Instance.new("TextLabel")
+                            dotText.Size = UDim2.new(1, 0, 1, 0)
+                            dotText.BackgroundTransparency = 1
+                            dotText.Text = numStr
+                            dotText.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            dotText.Font = Enum.Font.GothamBold
+                            dotText.TextSize = 13
+                            dotText.Parent = dot
+
+                            table.insert(activeMotionSpots, {
+                                motion = motion,
+                                numStr = numStr,
+                                anchorPart = anchorPart,
+                                mapDelta = mapDelta,
+                                standPos = standPos,
+                                standRadSq = motion.standRadiusXZ * motion.standRadiusXZ,
+                                discPart = disc,
+                                bb = bb,
+                                dot = dot,
+                                label = dotText,
+                                isVisible = false,
+                                isOnSpot = false
+                            })
+                        end
+                    end
+
+                    if #activeMotionSpots > 0 and homesteadMotionsEnabled and motionScanToken == myScanToken then
+                        SetStatus("جاهز | " .. tostring(#activeMotionSpots) .. " نقاط نشطة في الماب", onColor)
+                        StartMotionMonitor()
+                    else
+                        SetStatus("في انتظار ماب Homestead...", goldColor)
+                    end
+                end)
+            end
+
+            local function LerpMotionAngleDeg(a, b, alpha)
+                local diff = ((b - a + 180) % 360) - 180
+                return a + diff * alpha
+            end
+
+            -- ==========================================
+            -- محرك تشغيل الحركات (دقة 100% + أنيميشن طبيعي + دبل جامب اللعبة الحقيقي + إيقاف عند ضربة البيست)
+            -- ==========================================
+            local function PlayHomesteadMotion(spot)
+                if not homesteadMotionsEnabled or isMotionReplaying or not spot then return end
+
+                local char = Player.Character
+                local hrp, hum = GetCachedMotionRig()
+                if not char or not hrp or not hum or hum.Health <= 0 then return end
+
+                local stats = Player:FindFirstChild("TempPlayerStatsModule") or char:FindFirstChild("TempPlayerStatsModule")
+                local startHealth = hum.Health
+                local startWalkSpeed = hum.WalkSpeed
+                local startStatsHealth = ReadFTFNum(stats, "Health")
+
+                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                    SetStatus("مرفوض: أنت مضروب أو في وضع سقوط!", offColor)
+                    return
+                end
+
+                isMotionReplaying = true
+                currentReplayMotion = spot.motion
+                isHoldingLoopX = false
+                lastMotion2XTapTime = 0
+                motionReplayToken = motionReplayToken + 1
+                local myToken = motionReplayToken
+                local wasInterrupted = false
+
+                ClearReplayInterruptConns()
+
+                local function TriggerInterrupt(reason, col)
+                    if motionReplayToken ~= myToken then return end
+                    wasInterrupted = true
+                    CancelMotionReplay(true, reason, col)
+                end
+
+                -- مستشعرات فورية لضربة البيست والـ Ragdoll والتجميد والربط
+                table.insert(activeReplayInterruptConns, hum.HealthChanged:Connect(function(newHp)
+                    if newHp < startHealth - 0.5 then
+                        TriggerInterrupt("توقفت: ضربة البيست (Health)!", offColor)
+                    end
+                end))
+                table.insert(activeReplayInterruptConns, hum:GetPropertyChangedSignal("PlatformStand"):Connect(function()
+                    if hum.PlatformStand then
+                        TriggerInterrupt("توقفت: ضربة البيست (Ragdoll)!", offColor)
+                    end
+                end))
+                table.insert(activeReplayInterruptConns, hum:GetPropertyChangedSignal("Sit"):Connect(function()
+                    if hum.Sit then
+                        TriggerInterrupt("توقفت: حالة جلوس/سقوط!", offColor)
+                    end
+                end))
+                table.insert(activeReplayInterruptConns, hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+                    if startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then
+                        TriggerInterrupt("توقفت: سقوط/زحف (ضربة البيست)!", offColor)
+                    end
+                end))
+                table.insert(activeReplayInterruptConns, hum.StateChanged:Connect(function(_, newState)
+                    if newState == Enum.HumanoidStateType.Ragdoll
+                        or newState == Enum.HumanoidStateType.FallingDown
+                        or newState == Enum.HumanoidStateType.Physics
+                        or newState == Enum.HumanoidStateType.Seated
+                        or newState == Enum.HumanoidStateType.Dead then
+                        TriggerInterrupt("توقفت: ضربة البيست!", offColor)
+                    end
+                end))
+                table.insert(activeReplayInterruptConns, char.DescendantAdded:Connect(function(desc)
+                    if IsConstraintTyingToOther(desc, char) then
+                        TriggerInterrupt("توقفت: البيست مسكك / ضربك!", offColor)
+                    end
+                end))
+
+                if stats then
+                    for _, key in ipairs({"Ragdoll", "IsRagdoll", "Captured", "Frozen"}) do
+                        local bv = stats:FindFirstChild(key)
+                        if bv and bv:IsA("BoolValue") then
+                            table.insert(activeReplayInterruptConns, bv.Changed:Connect(function(val)
+                                if val == true then
+                                    TriggerInterrupt("توقفت: ضربة البيست (" .. key .. ")!", offColor)
+                                end
+                            end))
+                        end
+                    end
+                    local hpVal = stats:FindFirstChild("Health")
+                    if hpVal and (hpVal:IsA("NumberValue") or hpVal:IsA("IntValue")) then
+                        table.insert(activeReplayInterruptConns, hpVal.Changed:Connect(function(val)
+                            if startStatsHealth and val < startStatsHealth - 0.5 then
+                                TriggerInterrupt("توقفت: ضربة البيست!", offColor)
+                            end
+                        end))
+                    end
+                end
+
+                for _, s in ipairs(activeMotionSpots) do
+                    SetSpotRendered(s, false)
+                end
+
+                local motion = spot.motion
+                local frames = motion.frames
+                local delta = spot.mapDelta
+                local totalTime = frames[#frames][1]
+                savedMotionAutoRotate = hum.AutoRotate
+
+                SetStatus("جاري تشغيل: " .. spot.numStr .. " - " .. motion.displayName, accentColor)
+
+                task.spawn(function()
+                    local completedNaturally = false
+
+                    pcall(function()
+                        hum.AutoRotate = false
+                        local cam = workspace.CurrentCamera
+                        local isFirstPerson = cam and (
+                            (cam.CFrame.Position - cam.Focus.Position).Magnitude < 1.25
+                            or (cam.CFrame.Position - hrp.Position).Magnitude < 3.0
+                        )
+                        if motion.syncCamera or isFirstPerson then
+                            StartMotionCameraSync(frames[1][6], frames[1][3])
+                        end
+
+                        -- دمج ناعم من مكان وقوفك الفعلي لبداية الحركة عشان مفيش خطفة مفاجئة
+                        local startPosTarget = frames[1][2] + delta
+                        local blendOffset = hrp.Position - startPosTarget
+                        local blendDuration = math.clamp(blendOffset.Magnitude * 0.055, 0, 0.12)
+                        local blendStartTime = os.clock()
+
+                        local isInfiniteWallhop = motion.infiniteWallhopLoopAD == true
+                        local wallhopInEndLoop = false
+                        local wallhopDriftX = 0
+                        local wallhopSteerVelX = 0
+                        local wallhopADSpeed = motion.wallhopADSpeed or 9.5
+                        local wallhopSteerMinIdx = motion.wallhopSteerMinIdx or 61
+                        local tailStartIdx = motion.endLoopStartIdx or math.max(1, #frames - 8)
+                        local tailStartT = frames[tailStartIdx][1]
+                        local tailSpanT = math.max(0.001, totalTime - tailStartT)
+                        local tailCycleDX = frames[#frames][2].X - frames[tailStartIdx][2].X
+                        if isInfiniteWallhop then
+                            BindWallhopMoveKeyBlock()
+                        end
+                        local startClock = os.clock()
+                        local handledStepIdx = 0
+                        local lastSyncedState = nil
+                        local idx = 1
+
+                        local lastAppliedPos = nil
+                        local lastAppliedVel = Vector3.zero
+                        local lastTickClock = os.clock()
+                        local motionStartedAt = os.clock()
+                        local wasLoopingNow = false
+                        local loopSegs = motion.holdLoopSegments
+
+                        while homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken do
+                            local now = os.clock()
+                            local dt = math.clamp(now - lastTickClock, 0.001, 0.1)
+                            lastTickClock = now
+
+                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                TriggerInterrupt("توقفت: ضربة البيست!", offColor)
+                                return
+                            end
+
+                            -- لو السيرفر أو البيست شدّك أو طيّرك بعيد عن آخر مكان بشكل مفاجئ -> إيقاف فوري
+                            if lastAppliedPos then
+                                local expectedPos = lastAppliedPos + (lastAppliedVel * dt)
+                                if (hrp.Position - expectedPos).Magnitude > 5.5 then
+                                    TriggerInterrupt("توقفت: ارتداد/ضربة خارجية!", offColor)
+                                    return
+                                end
+                            end
+
+                            -- دعم تكرار الحركة الحالية أثناء الهولد على X في الحركة 2 (RoofMotion)
+                            local holdingLoopActive = false
+                            if loopSegs then
+                                if startedByCurrentXPress and (now - motionStartedAt) >= 0.45 and UIS:IsKeyDown(MOTION_TRIGGER_KEY) then
+                                    isHoldingLoopX = true
+                                end
+                                if isHoldingLoopX and not UIS:IsKeyDown(MOTION_TRIGGER_KEY) then
+                                    isHoldingLoopX = false
+                                end
+                                holdingLoopActive = isHoldingLoopX
+                            end
+
+                            local elapsed = now - startClock
+
+                            if loopSegs and holdingLoopActive then
+                                for _, seg in ipairs(loopSegs) do
+                                    if idx >= seg[1] and idx < seg[2] then
+                                        if elapsed >= frames[seg[2]][1] then
+                                            local loopStartF = frames[seg[1]]
+                                            local loopStartPos = loopStartF[2] + delta
+                                            blendOffset = hrp.Position - loopStartPos
+                                            blendDuration = 0.055
+                                            blendStartTime = now
+                                            startClock = now - loopStartF[1]
+                                            elapsed = loopStartF[1]
+                                            idx = seg[1]
+                                            handledStepIdx = seg[1] - 1
+                                            lastSyncedState = nil
+                                            lastAppliedPos = hrp.Position
+                                            lastAppliedVel = loopStartF[4]
+                                            lastTickClock = now
+                                            hum:ChangeState(Enum.HumanoidStateType.Landed)
+                                            if not wasLoopingNow then
+                                                wasLoopingNow = true
+                                                SetStatus("تكرار الحركة الحالية (ارفع X للإكمال)", goldColor)
+                                            end
+                                        end
+                                        break
+                                    end
+                                end
+                            elseif wasLoopingNow then
+                                wasLoopingNow = false
+                                SetStatus("استكمال: " .. spot.numStr .. " - " .. motion.displayName, accentColor)
+                            end
+
+                            -- دعم خاص للحركة 14: تكرار مستمر للـ Wallhop بعد رفع اليد، استجابة لـ A و D فقط وتجاهل S، والإلغاء بـ X
+                            local function WrapInfiniteWallhop(nowClock)
+                                local tailStartF = frames[tailStartIdx]
+                                local targetStartPos = tailStartF[2] + delta + Vector3.new(wallhopDriftX, 0, 0)
+                                blendOffset = hrp.Position - targetStartPos
+                                blendDuration = 0.045
+                                blendStartTime = nowClock
+                                startClock = nowClock - tailStartT
+                                elapsed = tailStartT
+                                idx = tailStartIdx
+                                handledStepIdx = tailStartIdx - 1
+                                lastSyncedState = nil
+                                lastAppliedPos = hrp.Position
+                                lastAppliedVel = Vector3.new(tailStartF[4].X + wallhopSteerVelX, tailStartF[4].Y, tailStartF[4].Z)
+                                lastTickClock = nowClock
+                                hum:ChangeState(Enum.HumanoidStateType.Landed)
+                                if not wallhopInEndLoop then
+                                    wallhopInEndLoop = true
+                                    SetStatus("ول هوب مستمر (A/D للتحرك | X للإلغاء)", goldColor)
+                                end
+                            end
+
+                            wallhopSteerVelX = 0
+                            if isInfiniteWallhop then
+                                if wallhopInEndLoop or idx >= wallhopSteerMinIdx then
+                                    local holdA = UIS:IsKeyDown(Enum.KeyCode.A)
+                                    local holdD = UIS:IsKeyDown(Enum.KeyCode.D)
+                                    if holdA ~= holdD then
+                                        local camNow = workspace.CurrentCamera
+                                        local camRightX = (camNow and camNow.CFrame.RightVector.X) or -1
+                                        local rightSign = (math.abs(camRightX) >= 0.25) and ((camRightX >= 0) and 1 or -1) or -1
+                                        local steerSign = holdD and rightSign or (-rightSign)
+                                        wallhopSteerVelX = steerSign * wallhopADSpeed
+                                        wallhopDriftX = wallhopDriftX + (wallhopSteerVelX * dt)
+                                    end
+                                end
+
+                                if elapsed >= totalTime then
+                                    WrapInfiniteWallhop(now)
+                                end
+                            end
+
+                            if elapsed >= totalTime then
+                                completedNaturally = true
+                                break
+                            end
+
+                            while idx < (#frames - 1) and elapsed >= frames[idx + 1][1] do
+                                idx = idx + 1
+                            end
+
+                            -- فحص الدبل جامب الحقيقي وتحديث حالات الأنيميشن لكل خطوة انتقالية بدون تفويت
+                            if idx > handledStepIdx then
+                                local fromStep = math.max(1, handledStepIdx + 1)
+                                handledStepIdx = idx
+
+                                for stepIdx = fromStep, idx do
+                                    local sf1 = frames[stepIdx]
+                                    local sf2 = frames[stepIdx + 1]
+                                    if sf1 and sf2 then
+                                        if motion.useRealDoubleJump and IsDoubleJumpTransition(sf1, sf2) then
+                                            -- بوابة الدبل جامب الحقيقي: نترك الفيزياء للعبة ونبعت ضغطة Space حقيقية
+                                            -- عشان يلتزم بالـ Delay بتاع FTF بالمللي!
+                                            hrp.CFrame = CFrame.new(sf1[2] + delta) * CFrame.Angles(0, math.rad(sf1[3]), 0)
+                                            hrp.AssemblyLinearVelocity = sf1[4]
+                                            if hum:GetState() ~= Enum.HumanoidStateType.Freefall then
+                                                hum:ChangeState(Enum.HumanoidStateType.Freefall)
+                                            end
+
+                                            -- لو Space مضغوطة فعلياً، نفكها فريم واحد عشان اللعبة تحس بالضغطة الجديدة
+                                            if UIS:IsKeyDown(Enum.KeyCode.Space) then
+                                                ReleaseVirtualSpace()
+                                                RunService.Heartbeat:Wait()
+                                            end
+
+                                            if not (homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken) then
+                                                return
+                                            end
+                                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                                TriggerInterrupt("توقفت: ضربة البيست!", offColor)
+                                                return
+                                            end
+
+                                            local preVy = hrp.AssemblyLinearVelocity.Y
+                                            local minVy = preVy
+                                            local djStart = os.clock()
+                                            local triedSignal = false
+                                            local releasedSpace = false
+                                            local djConfirmed = false
+
+                                            -- إرسال ضغطة Space حقيقية للعبة
+                                            pcall(function()
+                                                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+                                            end)
+
+                                            while homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and (os.clock() - djStart) < 0.16 do
+                                                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                                    ReleaseVirtualSpace()
+                                                    TriggerInterrupt("توقفت: ضربة البيست!", offColor)
+                                                    return
+                                                end
+
+                                                local waitAge = os.clock() - djStart
+                                                if waitAge >= 0.05 and not releasedSpace then
+                                                    releasedSpace = true
+                                                    ReleaseVirtualSpace()
+                                                end
+
+                                                local vy = hrp.AssemblyLinearVelocity.Y
+                                                if vy < minVy then minVy = vy end
+
+                                                -- لو اللعبة فعّلت الدبل جامب فعلاً السرعة الرأسية هتنط فجأة لفوق (+12 أو أكتر)
+                                                if (vy - minVy) >= 12 or (preVy < 12 and vy >= 20) then
+                                                    djConfirmed = true
+                                                    break
+                                                end
+
+                                                -- محاولة احتياطية عبر JumpRequest (تخضع لنفس الـ Delay بتاع اللعبة)
+                                                if waitAge >= 0.045 and not triedSignal then
+                                                    triedSignal = true
+                                                    if type(firesignal) == "function" then
+                                                        pcall(firesignal, UIS.JumpRequest)
+                                                    end
+                                                end
+
+                                                RunService.Heartbeat:Wait()
+                                            end
+
+                                            ReleaseVirtualSpace()
+
+                                            if not djConfirmed then
+                                                -- اللعبة رفضت الدبل جامب (لسه في الـ Delay) -> الحركة تفشل وتقع طبيعي!
+                                                TriggerInterrupt("فشل: الدبل جامب في وقت الانتظار (Delay)!", goldColor)
+                                                return
+                                            end
+
+                                            SetStatus("دبل جامب حقيقي ✓ | حركة " .. spot.numStr, onColor)
+
+                                            -- دمج ناعم من موقعك بعد قفزة اللعبة لمسار الفريم التالي بدون أي نطة/خطفة
+                                            local resumeTarget = sf2[2] + delta
+                                            blendOffset = hrp.Position - resumeTarget
+                                            blendDuration = 0.08
+                                            blendStartTime = os.clock()
+                                            startClock = os.clock() - sf2[1]
+                                            lastAppliedPos = hrp.Position
+                                            lastAppliedVel = hrp.AssemblyLinearVelocity
+                                            lastTickClock = os.clock()
+                                            idx = math.min(#frames - 1, stepIdx + 1)
+                                            break
+                                        end
+
+                                        -- مزامنة حالات الـ Humanoid الحقيقية عشان الأنيميشن وريسيت الدبل جامب بعد الهبوط
+                                        local nextSt = sf2[5]
+                                        if nextSt ~= lastSyncedState then
+                                            lastSyncedState = nextSt
+                                            if nextSt == "J" then
+                                                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                                            elseif nextSt == "L" then
+                                                hum:ChangeState(Enum.HumanoidStateType.Landed)
+                                            elseif nextSt == "R" and sf1[5] == "L" then
+                                                hum:ChangeState(Enum.HumanoidStateType.Running)
+                                            elseif nextSt == "C" then
+                                                hum:ChangeState(Enum.HumanoidStateType.Climbing)
+                                            elseif nextSt == "F" and sf1[5] == "J" then
+                                                hum:ChangeState(Enum.HumanoidStateType.Freefall)
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+
+                            -- إعادة حساب الفريم الحالي بعد أي تعديل في startClock
+                            elapsed = os.clock() - startClock
+                            if elapsed >= totalTime then
+                                if isInfiniteWallhop then
+                                    WrapInfiniteWallhop(os.clock())
+                                else
+                                    completedNaturally = true
+                                    break
+                                end
+                            end
+                            while idx < (#frames - 1) and elapsed >= frames[idx + 1][1] do
+                                idx = idx + 1
+                            end
+
+                            local f1 = frames[idx]
+                            local f2 = frames[idx + 1]
+                            local span = math.max(0.001, f2[1] - f1[1])
+                            local alpha = math.clamp((elapsed - f1[1]) / span, 0, 1)
+
+                            local rawPos = f1[2]:Lerp(f2[2], alpha) + delta
+                            local yaw = LerpMotionAngleDeg(f1[3], f2[3], alpha)
+                            local vel = f1[4]:Lerp(f2[4], alpha)
+                            local camLook = f1[6]:Lerp(f2[6], alpha)
+
+                            if isInfiniteWallhop then
+                                local loopCancelDriftX = 0
+                                if wallhopInEndLoop then
+                                    local loopProg = math.clamp((elapsed - tailStartT) / tailSpanT, 0, 1)
+                                    loopCancelDriftX = -(loopProg * tailCycleDX)
+                                end
+                                if wallhopDriftX ~= 0 or loopCancelDriftX ~= 0 then
+                                    rawPos = rawPos + Vector3.new(wallhopDriftX + loopCancelDriftX, 0, 0)
+                                end
+                                if wallhopSteerVelX ~= 0 then
+                                    vel = Vector3.new(vel.X + wallhopSteerVelX, vel.Y, vel.Z)
+                                end
+                            end
+
+                            -- تطبيق الدمج الناعم عند البداية أو بعد الدبل جامب
+                            local pos = rawPos
+                            if blendDuration > 0 then
+                                local bAlpha = math.clamp((os.clock() - blendStartTime) / blendDuration, 0, 1)
+                                if bAlpha < 1 then
+                                    pos = rawPos + blendOffset * (1 - bAlpha)
+                                else
+                                    blendDuration = 0
+                                end
+                            end
+
+                            -- فحص لو فيه باب مقفول (DoorBoard) يعترض الحركة
+                            if lastAppliedPos and IsBlockedByClosedDoor(char, lastAppliedPos, pos) then
+                                TriggerInterrupt("توقفت: باب مغلق في الطريق!", goldColor)
+                                return
+                            end
+
+                            -- تحريك أنيميشن المشي/الجري الحقيقي بالتوازي عشان الشخصية تبان بتتحرك بنفسها طبيعي
+                            local horizVel = Vector3.new(vel.X, 0, vel.Z)
+                            if f1[5] == "R" and horizVel.Magnitude > 1.0 then
+                                hum:Move(horizVel.Unit, false)
+                            elseif f1[5] == "C" then
+                                local lookXZ = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+                                if lookXZ.Magnitude > 0.01 then hum:Move(lookXZ.Unit, false) end
+                            else
+                                hum:Move(Vector3.zero, false)
+                            end
+
+                            hrp.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(yaw), 0)
+                            hrp.AssemblyLinearVelocity = vel
+                            lastAppliedPos = pos
+                            lastAppliedVel = vel
+
+                            if camSyncActive then
+                                if camLook.Magnitude > 0.01 then
+                                    camSyncTargetLook = camLook.Unit
+                                end
+                                camSyncTargetYaw = yaw
+                            end
+
+                            RunService.Heartbeat:Wait()
+                        end
+
+                        if completedNaturally and not wasInterrupted and homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and hrp.Parent and hum.Parent then
+                            local lastF = frames[#frames]
+                            hrp.CFrame = CFrame.new(lastF[2] + delta) * CFrame.Angles(0, math.rad(lastF[3]), 0)
+                            hrp.AssemblyLinearVelocity = motion.stopVelocityAtEnd and Vector3.zero or lastF[4]
+                            hum:Move(Vector3.zero, false)
+                            SetStatus("تمت الحركة " .. spot.numStr .. " بنجاح ✓", onColor)
+                        end
+                    end)
+
+                    if motionReplayToken == myToken then
+                        StopMotionCameraSync()
+                        ClearReplayInterruptConns()
+                        ReleaseVirtualSpace()
+                        UnbindWallhopMoveKeyBlock()
+                        if hum and hum.Parent then
+                            pcall(function()
+                                hum:Move(Vector3.zero, false)
+                                hum.AutoRotate = savedMotionAutoRotate
+                            end)
+                        end
+                        isMotionReplaying = false
+                        currentReplayMotion = nil
+                        isHoldingLoopX = false
+                        startedByCurrentXPress = false
+                        lastMotion2XTapTime = 0
+                    end
+                end)
+            end
+
+
+            table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
+                if not homesteadMotionsEnabled or gameProcessed or UIS:GetFocusedTextBox() then return end
+                if input.KeyCode == MOTION_TRIGGER_KEY then
+                    if isMotionReplaying then
+                        local curM = currentReplayMotion
+                        if curM and curM.doubleTapXCancel then
+                            -- الحركة 2: ضغطتين X سريعة = إلغاء | هولد X = تكرار الحركة الحالية
+                            local nowT = os.clock()
+                            if lastMotion2XTapTime > 0 and (nowT - lastMotion2XTapTime) <= DOUBLE_TAP_X_WINDOW then
+                                lastMotion2XTapTime = 0
+                                isHoldingLoopX = false
+                                CancelMotionReplay(false)
+                            else
+                                lastMotion2XTapTime = nowT
+                                isHoldingLoopX = true
+                            end
+                        elseif curM and curM.allowXCancel == false then
+                            -- الحركات المقفولة ضد الإلغاء بـ X (3-7، 10، 11، 12)
+                            return
+                        else
+                            CancelMotionReplay(false)
+                        end
+                    elseif activeMotionStandSpot then
+                        local targetSpot = activeMotionStandSpot
+                        if targetSpot.motion.requireHoldToStart then
+                            motionHoldStartToken = motionHoldStartToken + 1
+                            local myHoldToken = motionHoldStartToken
+                            local holdDur = targetSpot.motion.holdStartDuration or 0.28
+                            local pressStart = os.clock()
+
+                            task.spawn(function()
+                                while homesteadMotionsEnabled and not isMotionReplaying and motionHoldStartToken == myHoldToken do
+                                    if not UIS:IsKeyDown(MOTION_TRIGGER_KEY) or activeMotionStandSpot ~= targetSpot then
+                                        return
+                                    end
+                                    if (os.clock() - pressStart) >= holdDur then
+                                        if homesteadMotionsEnabled and not isMotionReplaying and motionHoldStartToken == myHoldToken and activeMotionStandSpot == targetSpot then
+                                            startedByCurrentXPress = true
+                                            PlayHomesteadMotion(targetSpot)
+                                        end
+                                        return
+                                    end
+                                    RunService.Heartbeat:Wait()
+                                end
+                            end)
+                        else
+                            startedByCurrentXPress = true
+                            PlayHomesteadMotion(targetSpot)
+                        end
+                    end
+                end
+            end))
+
+            table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
+                if input.KeyCode == MOTION_TRIGGER_KEY then
+                    motionHoldStartToken = motionHoldStartToken + 1
+                    startedByCurrentXPress = false
+                    isHoldingLoopX = false
+                end
+            end))
+
+            table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
+                motionHoldStartToken = motionHoldStartToken + 1
+                startedByCurrentXPress = false
+                isHoldingLoopX = false
+            end))
+
+            local motionCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
+            if motionCurrentMapObj and motionCurrentMapObj:IsA("ObjectValue") then
+                table.insert(GlobalConnections, motionCurrentMapObj.Changed:Connect(function()
+                    CancelMotionReplay(false)
+                    ClearAllMotionSpots()
+                    if homesteadMotionsEnabled then
+                        task.delay(0.8, function()
+                            if homesteadMotionsEnabled then
+                                CreateAllMotionSpots()
+                            end
+                        end)
+                    end
+                end))
+            end
+
+            local function Cleanup()
+                homesteadMotionsEnabled = false
+                CancelMotionReplay(false)
+                ClearAllMotionSpots()
+            end
+
+
+            local HomesteadMotionsBtn = CreateToggleButton(ContentFrame_Hattab, "حركات Homestead (1-3) [X]", function(state)
+                homesteadMotionsEnabled = state
+                if state then
+                    CreateAllMotionSpots()
+                else
+                    CancelMotionReplay(false)
+                    ClearAllMotionSpots()
+                end
+            end)
+
+            -- إزاحة العنوان لليمين قليلاً لإفساح مساحة لزر (اختفاء / ظهور) بدون تداخل
+            for _, child in ipairs(HomesteadMotionsBtn:GetChildren()) do
+                if child:IsA("TextLabel") and child.TextXAlignment == Enum.TextXAlignment.Right then
+                    child.Position = UDim2.new(0, 184, 0, 0)
+                    child.Size = UDim2.new(1, -198, 1, 0)
+                    break
+                end
+            end
+
+            -- زر (اختفاء / ظهور) داخل نفس المربع لإخفاء الدوائر مع بقاء زر X شغال في أماكنها
+            local HideCirclesBtn = Instance.new("TextButton")
+            HideCirclesBtn.Name = "HideCirclesBtn"
+            HideCirclesBtn.Size = UDim2.new(0, 68, 0, 24)
+            HideCirclesBtn.Position = UDim2.new(0, 108, 0.5, -12)
+            HideCirclesBtn.BackgroundColor3 = Color3.fromRGB(24, 38, 66)
+            HideCirclesBtn.Text = "اختفاء"
+            HideCirclesBtn.TextColor3 = accentColor
+            HideCirclesBtn.Font = Enum.Font.GothamBold
+            HideCirclesBtn.TextSize = 11
+            HideCirclesBtn.AutoButtonColor = false
+            HideCirclesBtn.Active = true
+            HideCirclesBtn.ZIndex = 15
+            HideCirclesBtn.Parent = HomesteadMotionsBtn
+            Instance.new("UICorner", HideCirclesBtn).CornerRadius = UDim.new(0, 6)
+
+            local HideCirclesStroke = Instance.new("UIStroke")
+            HideCirclesStroke.Color = accentColor
+            HideCirclesStroke.Transparency = 0.45
+            HideCirclesStroke.Thickness = 1
+            HideCirclesStroke.Parent = HideCirclesBtn
+
+            HideCirclesBtn.MouseEnter:Connect(function()
+                pcall(function()
+                    local hoverBg = hideMotionCircles and Color3.fromRGB(82, 62, 24) or Color3.fromRGB(32, 54, 92)
+                    TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = hoverBg}):Play()
+                end)
+            end)
+            HideCirclesBtn.MouseLeave:Connect(function()
+                pcall(function()
+                    local baseBg = hideMotionCircles and Color3.fromRGB(62, 46, 18) or Color3.fromRGB(24, 38, 66)
+                    TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = baseBg}):Play()
+                end)
+            end)
+
+            HideCirclesBtn.MouseButton1Click:Connect(function()
+                hideMotionCircles = not hideMotionCircles
+                if hideMotionCircles then
+                    HideCirclesBtn.Text = "ظهور"
+                    pcall(function()
+                        TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(62, 46, 18), TextColor3 = goldColor}):Play()
+                        TS:Create(HideCirclesStroke, tweenInfoFast, {Color = goldColor}):Play()
+                    end)
+                    ApplyMotionCirclesVisibility()
+                else
+                    HideCirclesBtn.Text = "اختفاء"
+                    pcall(function()
+                        TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(24, 38, 66), TextColor3 = accentColor}):Play()
+                        TS:Create(HideCirclesStroke, tweenInfoFast, {Color = accentColor}):Play()
+                    end)
+                end
+            end)
+
+            return Cleanup
+        end)()
+
+
+        -- =========================================================
         -- نظام التحكم في الماوس وظهور الواجهة
         -- =========================================================
         local isHubOpen = true
@@ -4142,6 +5589,7 @@ local success, err = pcall(function()
             StopHoldingHammer()
             StopHoldingE(true)
             ClearAllDoorDots()
+            if CleanupHomesteadMotions then pcall(CleanupHomesteadMotions) end
 
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
@@ -4170,5 +5618,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V18 Loaded Successfully!")
+    print("Ghost Hub V19 Loaded Successfully (Hattab Hub + 3 Homestead Motions)!")
 end
