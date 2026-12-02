@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 16 Motions [X] (Real Double Jump + Human Smooth FP Cam)
--- VERSION: V24 (16 MOTIONS + SMOOTH START CAM + NATIVE FULL-SPEED WALLHOP CAM)
+-- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 16 Motions [X], Silent Jump [U]
+-- VERSION: V25 (16 MOTIONS + SMOOTH START CAM + SILENT JUMP V3 [U])
 -- ==========================================
 
 local success, err = pcall(function()
@@ -17,6 +17,7 @@ local success, err = pcall(function()
     if _G.GhostHomesteadRoofCleanup then pcall(_G.GhostHomesteadRoofCleanup) end
     if _G.GhostHomesteadMotion2Cleanup then pcall(_G.GhostHomesteadMotion2Cleanup) end
     if _G.GhostHomesteadStandaloneCleanup then pcall(_G.GhostHomesteadStandaloneCleanup) end
+    if _G.GhostSilentJumpCleanup then pcall(_G.GhostSilentJumpCleanup) end
 
     local GlobalConnections = {}
     local Player = game.Players.LocalPlayer
@@ -1490,6 +1491,7 @@ local success, err = pcall(function()
         -- =========================================================
         -- [ نظام حركات Homestead المطوّر (16 حركة 1-16 | دبل جامب حقيقي | كاميرا إنسانية ناعمة | زر اختفاء/ظهور) ]
         -- =========================================================
+        local isHomesteadMotionActive = false
         local CleanupHomesteadMotions = (function()
             local MOTION_TRIGGER_KEY = Enum.KeyCode.X
             local MOTION_SHOW_DISTANCE = 7.0
@@ -3479,6 +3481,7 @@ local success, err = pcall(function()
                     return
                 end
                 isMotionReplaying = false
+                isHomesteadMotionActive = false
                 currentReplayMotion = nil
                 motionReplayToken = motionReplayToken + 1
 
@@ -3782,6 +3785,7 @@ local success, err = pcall(function()
                 end
 
                 isMotionReplaying = true
+                isHomesteadMotionActive = true
                 currentReplayMotion = spot.motion
                 isHoldingLoopX = false
                 lastMotion2XTapTime = 0
@@ -4248,6 +4252,7 @@ local success, err = pcall(function()
                             end)
                         end
                         isMotionReplaying = false
+                        isHomesteadMotionActive = false
                         currentReplayMotion = nil
                         isHoldingLoopX = false
                         startedByCurrentXPress = false
@@ -4414,6 +4419,368 @@ local success, err = pcall(function()
                     end)
                 end
             end)
+
+            return Cleanup
+        end)()
+
+        -- =========================================================
+        -- [ نظام إخفاء صوت النط Silent Jump V3 (FTF) - اختصار U ]
+        -- =========================================================
+        local CleanupSilentJump = (function()
+            local sjEnabled = false
+            local lastJumpTime = 0
+            local takeoffAt = 0
+            local JUMP_COOLDOWN = 0.22
+            local HOLD_LAND_SETTLE = 0.05
+            local TAP_LAND_SETTLE = 0.02
+
+            local SJConnections = {}
+            local SJCharConnections = {}
+
+            local currentHum = nil
+            local currentAnimator = nil
+            local jumpTrack = nil
+            local fallTrack = nil
+            local fallAnimIdNum = nil
+
+            local jumpToken = 0
+            local suppressFallUntil = 0
+            local wasAirborne = false
+            local groundedAt = 0
+
+            local function ExtractAssetId(id)
+                if not id then return nil end
+                return tostring(id):match("%d+")
+            end
+
+            local function IsFallTrack(track)
+                if not track then return false end
+                local anim = track.Animation
+                if anim then
+                    local num = ExtractAssetId(anim.AnimationId)
+                    if fallAnimIdNum and num and num == fallAnimIdNum then
+                        return true
+                    end
+                end
+                local tName = tostring(track.Name):lower()
+                if string.find(tName, "fall", 1, true) then
+                    return true
+                end
+                return false
+            end
+
+            local function StopAirTracks(fadeTime)
+                local fade = fadeTime or 0.1
+                pcall(function()
+                    if jumpTrack and jumpTrack.IsPlaying then
+                        jumpTrack:Stop(fade)
+                    end
+                end)
+                pcall(function()
+                    if fallTrack and fallTrack.IsPlaying then
+                        fallTrack:Stop(fade)
+                    end
+                end)
+                if currentAnimator then
+                    pcall(function()
+                        for _, t in ipairs(currentAnimator:GetPlayingAnimationTracks()) do
+                            if IsFallTrack(t) then
+                                t:Stop(fade)
+                            end
+                        end
+                    end)
+                end
+            end
+
+            local function ClearSJCharConnections()
+                for _, c in ipairs(SJCharConnections) do
+                    pcall(function() c:Disconnect() end)
+                end
+                SJCharConnections = {}
+            end
+
+            local function IsBlockedState(char, hrp, hum)
+                if not char or not hrp or not hum then return true end
+                if hum.Health <= 0 or hum.PlatformStand or hum.Sit or hrp.Anchored then
+                    return true
+                end
+                local stats = Player:FindFirstChild("TempPlayerStatsModule") or char:FindFirstChild("TempPlayerStatsModule")
+                if stats then
+                    for _, key in ipairs({"Ragdoll", "IsRagdoll", "Captured", "Frozen"}) do
+                        local bv = stats:FindFirstChild(key)
+                        if bv and bv:IsA("BoolValue") and bv.Value == true then
+                            return true
+                        end
+                    end
+                end
+                return false
+            end
+
+            local function GetExactJumpVelocity(hum)
+                if hum.UseJumpPower then
+                    return hum.JumpPower
+                elseif hum.JumpHeight > 0 then
+                    return math.sqrt(2 * workspace.Gravity * hum.JumpHeight)
+                end
+                return 0
+            end
+
+            local function ApplyJumpStateLock(hum, state)
+                if not hum or not hum.Parent then return end
+                pcall(function()
+                    hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, not state)
+                end)
+            end
+
+            local function SetupCharacterAnimations(char, hum)
+                ClearSJCharConnections()
+                jumpTrack = nil
+                fallTrack = nil
+                fallAnimIdNum = nil
+                currentAnimator = nil
+
+                local animator = hum:FindFirstChildOfClass("Animator") or hum:WaitForChild("Animator", 3)
+                if not animator or not char.Parent then return end
+                currentAnimator = animator
+
+                local animateScript = char:FindFirstChild("Animate") or char:WaitForChild("Animate", 3)
+                local jumpAnimObj = nil
+                local fallAnimObj = nil
+
+                if animateScript then
+                    local jumpFolder = animateScript:FindFirstChild("jump")
+                    if jumpFolder then
+                        jumpAnimObj = jumpFolder:FindFirstChild("JumpAnim") or jumpFolder:FindFirstChildOfClass("Animation")
+                    end
+                    local fallFolder = animateScript:FindFirstChild("fall")
+                    if fallFolder then
+                        fallAnimObj = fallFolder:FindFirstChild("FallAnim") or fallFolder:FindFirstChildOfClass("Animation")
+                    end
+                end
+
+                local isR6 = (hum.RigType == Enum.HumanoidRigType.R6)
+                local jumpAnimId = (jumpAnimObj and jumpAnimObj.AnimationId ~= "") and jumpAnimObj.AnimationId or (isR6 and "rbxassetid://125750702" or "rbxassetid://507765000")
+                local fallAnimId = (fallAnimObj and fallAnimObj.AnimationId ~= "") and fallAnimObj.AnimationId or (isR6 and "rbxassetid://180436148" or "rbxassetid://507767968")
+                fallAnimIdNum = ExtractAssetId(fallAnimId)
+
+                pcall(function()
+                    local jAnim = Instance.new("Animation")
+                    jAnim.AnimationId = jumpAnimId
+                    jumpTrack = animator:LoadAnimation(jAnim)
+                    jumpTrack.Priority = Enum.AnimationPriority.Action
+                    jumpTrack.Looped = true
+                end)
+
+                pcall(function()
+                    local fAnim = Instance.new("Animation")
+                    fAnim.AnimationId = fallAnimId
+                    fallTrack = animator:LoadAnimation(fAnim)
+                    fallTrack.Priority = Enum.AnimationPriority.Action
+                    fallTrack.Looped = true
+                end)
+
+                -- منع أنيميشن السقوط الافتراضي في بداية النطة عشان يشتغل أنيميشن النط بسلاسة
+                table.insert(SJCharConnections, animator.AnimationPlayed:Connect(function(track)
+                    if not sjEnabled or isHomesteadMotionActive then return end
+                    if os.clock() < suppressFallUntil and track ~= jumpTrack and track ~= fallTrack and IsFallTrack(track) then
+                        pcall(function() track:Stop(0) end)
+                    end
+                end))
+            end
+
+            local function BindCharacter(char)
+                if not char then return end
+                local hum = char:WaitForChild("Humanoid", 5)
+                if not hum then return end
+                currentHum = hum
+                wasAirborne = false
+                takeoffAt = 0
+                groundedAt = os.clock()
+
+                if sjEnabled then
+                    ApplyJumpStateLock(hum, true)
+                end
+                SetupCharacterAnimations(char, hum)
+            end
+
+            if Player.Character then
+                task.spawn(BindCharacter, Player.Character)
+            end
+            table.insert(SJConnections, Player.CharacterAdded:Connect(function(char)
+                task.spawn(BindCharacter, char)
+            end))
+
+            -- تنفيذ النطة الصامتة بأنيميشن مطابق تماماً للنط العادي
+            local function DoSilentJump(fromHold)
+                if not sjEnabled or isHomesteadMotionActive then return end
+                if UIS:GetFocusedTextBox() then return end
+
+                local now = os.clock()
+                if (now - lastJumpTime) < JUMP_COOLDOWN then return end
+
+                local char = Player.Character
+                if not char then return end
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                if not hrp or not hum then return end
+
+                if IsBlockedState(char, hrp, hum) then return end
+
+                local st = hum:GetState()
+                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or (st == Enum.HumanoidStateType.Climbing)
+                if not isGrounded then return end
+
+                if groundedAt > 0 then
+                    local sinceLand = now - groundedAt
+                    if fromHold then
+                        if sinceLand < HOLD_LAND_SETTLE then return end
+                    else
+                        if sinceLand < TAP_LAND_SETTLE then return end
+                    end
+                end
+
+                local jumpVel = GetExactJumpVelocity(hum)
+                if jumpVel < 5 then return end
+
+                lastJumpTime = now
+                takeoffAt = now
+                wasAirborne = false
+                groundedAt = 0
+                suppressFallUntil = now + 0.30
+                jumpToken = jumpToken + 1
+                local myToken = jumpToken
+
+                if currentAnimator then
+                    pcall(function()
+                        for _, t in ipairs(currentAnimator:GetPlayingAnimationTracks()) do
+                            if t ~= jumpTrack and IsFallTrack(t) then
+                                t:Stop(0)
+                            end
+                        end
+                    end)
+                end
+
+                local curVel = hrp.AssemblyLinearVelocity
+                hum:ChangeState(Enum.HumanoidStateType.Freefall)
+                hrp.AssemblyLinearVelocity = Vector3.new(curVel.X, jumpVel, curVel.Z)
+
+                pcall(function()
+                    if fallTrack and fallTrack.IsPlaying then
+                        fallTrack:Stop(0.05)
+                    end
+                    if jumpTrack then
+                        jumpTrack:Play(0.1)
+                    end
+                end)
+
+                task.delay(0.30, function()
+                    if not sjEnabled or isHomesteadMotionActive or jumpToken ~= myToken then return end
+                    local c = Player.Character
+                    local h = c and c:FindFirstChildOfClass("Humanoid")
+                    if h and h.Parent and h.FloorMaterial == Enum.Material.Air and h:GetState() == Enum.HumanoidStateType.Freefall then
+                        pcall(function()
+                            if jumpTrack and jumpTrack.IsPlaying then
+                                jumpTrack:Stop(0.15)
+                            end
+                            if fallTrack and not fallTrack.IsPlaying then
+                                fallTrack:Play(0.20)
+                            end
+                        end)
+                    end
+                end)
+            end
+
+            table.insert(SJConnections, UIS.JumpRequest:Connect(function()
+                if sjEnabled and not isHomesteadMotionActive then
+                    DoSilentJump(false)
+                end
+            end))
+
+            local lastCheck = 0
+            table.insert(SJConnections, RunService.Heartbeat:Connect(function()
+                if not sjEnabled or isHomesteadMotionActive then return end
+
+                local char = Player.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if not hum then return end
+
+                local now = os.clock()
+                if (now - lastCheck) >= 0.25 then
+                    lastCheck = now
+                    if hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) then
+                        ApplyJumpStateLock(hum, true)
+                    end
+                end
+
+                local st = hum:GetState()
+                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or (st == Enum.HumanoidStateType.Climbing)
+
+                if not isGrounded then
+                    wasAirborne = true
+                    groundedAt = 0
+                else
+                    local sinceTakeoff = now - takeoffAt
+                    if wasAirborne and sinceTakeoff >= 0.12 then
+                        wasAirborne = false
+                        groundedAt = now
+                        jumpToken = jumpToken + 1
+                        suppressFallUntil = 0
+                        StopAirTracks(0.10)
+                    elseif takeoffAt > 0 and sinceTakeoff >= 0.22 and ((jumpTrack and jumpTrack.IsPlaying) or (fallTrack and fallTrack.IsPlaying)) then
+                        wasAirborne = false
+                        groundedAt = now
+                        jumpToken = jumpToken + 1
+                        suppressFallUntil = 0
+                        StopAirTracks(0.10)
+                    end
+
+                    if UIS:IsKeyDown(Enum.KeyCode.Space) and not UIS:GetFocusedTextBox() then
+                        DoSilentJump(true)
+                    end
+                end
+            end))
+
+            CreateToggleCard(
+                ContentFrame_Scripts,
+                "إخفاء صوت النط (FTF)",
+                "يخفي صوت النط عن الكل في السيرفر بأنيميشن طبيعي 100% — اضغط U للتشغيل/الإيقاف.",
+                function(state)
+                    sjEnabled = state
+                    local char = Player.Character
+                    local hum = (char and char:FindFirstChildOfClass("Humanoid")) or currentHum
+                    ApplyJumpStateLock(hum, sjEnabled)
+
+                    if not sjEnabled then
+                        jumpToken = jumpToken + 1
+                        suppressFallUntil = 0
+                        wasAirborne = false
+                        takeoffAt = 0
+                        StopAirTracks(0.08)
+                    elseif not currentAnimator and char and hum then
+                        task.spawn(SetupCharacterAnimations, char, hum)
+                    end
+                end,
+                Enum.KeyCode.U
+            )
+
+            local function Cleanup()
+                sjEnabled = false
+                jumpToken = jumpToken + 1
+                suppressFallUntil = 0
+                wasAirborne = false
+                takeoffAt = 0
+                StopAirTracks(0.05)
+                ClearSJCharConnections()
+
+                local char = Player.Character
+                local hum = (char and char:FindFirstChildOfClass("Humanoid")) or currentHum
+                ApplyJumpStateLock(hum, false)
+
+                for _, c in ipairs(SJConnections) do
+                    pcall(function() c:Disconnect() end)
+                end
+                SJConnections = {}
+            end
 
             return Cleanup
         end)()
@@ -5612,6 +5979,7 @@ local success, err = pcall(function()
             StopHoldingE(true)
             ClearAllDoorDots()
             if CleanupHomesteadMotions then pcall(CleanupHomesteadMotions) end
+            if CleanupSilentJump then pcall(CleanupSilentJump) end
 
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
@@ -5666,5 +6034,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V24 Loaded Successfully (16 Homestead Motions + Smooth Start & Native Wallhop Cam)!")
+    print("Ghost Hub V25 Loaded Successfully (16 Motions + Silent Jump V3 [U])!")
 end
