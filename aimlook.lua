@@ -3,7 +3,7 @@
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
 -- Integrated Tools: Homestead Leaves [T], Flashlight, No Fog, Infinity Zoom, Auto Hammer, Auto E (Fixed), Open Doors Dot, Homestead 16 Motions [X], Silent Jump [U]
--- VERSION: V25 (16 MOTIONS + SMOOTH START CAM + SILENT JUMP V3 [U])
+-- VERSION: V25.1 (16 MOTIONS + SMOOTH START CAM + EXACT SILENT JUMP V4 [U])
 -- ==========================================
 
 local success, err = pcall(function()
@@ -4424,33 +4424,46 @@ local success, err = pcall(function()
         end)()
 
         -- =========================================================
-        -- [ نظام إخفاء صوت النط Silent Jump V3 (FTF) - اختصار U ]
+        -- [ نظام إخفاء صوت النط Silent Jump V4 (FTF) - مطابق لتسجيل أنيميشن الماب + اختصار U ]
         -- =========================================================
         local CleanupSilentJump = (function()
             local sjEnabled = false
             local lastJumpTime = 0
             local takeoffAt = 0
-            local JUMP_COOLDOWN = 0.22
-            local HOLD_LAND_SETTLE = 0.05
-            local TAP_LAND_SETTLE = 0.02
+            local runningSince = 0
+            local JUMP_COOLDOWN = 0.20
+            local JUMP_TO_FALL_DELAY = 0.29
+            local JUMP_FADE_IN = 0.10
+            local FALL_TRANSITION = 0.30
+            local LAND_FADE_OUT = 0.10
+            local HOLD_RUNNING_DELAY = 0.015
 
             local SJConnections = {}
             local SJCharConnections = {}
 
             local currentHum = nil
             local currentAnimator = nil
-            local jumpTrack = nil
+            local jumpTracks = {}
+            local jumpSlot = 0
+            local activeJumpTrack = nil
             local fallTrack = nil
             local fallAnimIdNum = nil
+            local walkAnimIdNum = nil
+            local idleAnimIdNums = {}
 
             local jumpToken = 0
-            local suppressFallUntil = 0
+            local isSilentAirborne = false
+            local jumpTransitionedToFall = false
             local wasAirborne = false
-            local groundedAt = 0
+            local prevVy = 0
 
             local function ExtractAssetId(id)
                 if not id then return nil end
                 return tostring(id):match("%d+")
+            end
+
+            local function IsOurTrack(track)
+                return track == fallTrack or track == jumpTracks[1] or track == jumpTracks[2]
             end
 
             local function IsFallTrack(track)
@@ -4463,33 +4476,43 @@ local success, err = pcall(function()
                     end
                 end
                 local tName = tostring(track.Name):lower()
-                if string.find(tName, "fall", 1, true) then
-                    return true
-                end
-                return false
+                return string.find(tName, "fall", 1, true) ~= nil
             end
 
-            local function StopAirTracks(fadeTime)
-                local fade = fadeTime or 0.1
-                pcall(function()
-                    if jumpTrack and jumpTrack.IsPlaying then
-                        jumpTrack:Stop(fade)
+            local function IsLocomotionTrack(track)
+                if not track or IsOurTrack(track) then return false end
+                local anim = track.Animation
+                if anim then
+                    local num = ExtractAssetId(anim.AnimationId)
+                    if num then
+                        if walkAnimIdNum and num == walkAnimIdNum then return true end
+                        if idleAnimIdNums[num] then return true end
                     end
-                end)
+                end
+                local tName = tostring(track.Name):lower()
+                return string.find(tName, "walk", 1, true) ~= nil
+                    or string.find(tName, "run", 1, true) ~= nil
+                    or string.find(tName, "idle", 1, true) ~= nil
+                    or string.find(tName, "animation1", 1, true) ~= nil
+                    or string.find(tName, "animation2", 1, true) ~= nil
+            end
+
+            local function StopAllOurTracks(fadeTime)
+                local fade = fadeTime or LAND_FADE_OUT
+                for i = 1, #jumpTracks do
+                    local jt = jumpTracks[i]
+                    if jt then
+                        pcall(function()
+                            if jt.IsPlaying then jt:Stop(fade) end
+                        end)
+                    end
+                end
                 pcall(function()
                     if fallTrack and fallTrack.IsPlaying then
                         fallTrack:Stop(fade)
                     end
                 end)
-                if currentAnimator then
-                    pcall(function()
-                        for _, t in ipairs(currentAnimator:GetPlayingAnimationTracks()) do
-                            if IsFallTrack(t) then
-                                t:Stop(fade)
-                            end
-                        end
-                    end)
-                end
+                activeJumpTrack = nil
             end
 
             local function ClearSJCharConnections()
@@ -4532,11 +4555,114 @@ local success, err = pcall(function()
                 end)
             end
 
+            -- تشغيل تسلسل أنيميشن النط الحقيقي بالمللي (نفس تسجيل FTF: Core + Looped=false + FadeIn 0.1 + انتقال للسقوط بعد 0.29s بـ Fade 0.3)
+            local function PlayExactJumpSequence(now)
+                jumpToken = jumpToken + 1
+                local myToken = jumpToken
+                isSilentAirborne = true
+                jumpTransitionedToFall = false
+
+                -- إيقاف أنيميشن المشي/الوقوف بـ Fade 0.1 وإلغاء أي FallAnim مبكر من اللعبة
+                if currentAnimator then
+                    pcall(function()
+                        for _, t in ipairs(currentAnimator:GetPlayingAnimationTracks()) do
+                            if not IsOurTrack(t) then
+                                if IsFallTrack(t) then
+                                    t:AdjustWeight(0, 0)
+                                    t:Stop(0)
+                                elseif IsLocomotionTrack(t) then
+                                    t:Stop(JUMP_FADE_IN)
+                                end
+                            end
+                        end
+                    end)
+                end
+
+                pcall(function()
+                    if fallTrack and fallTrack.IsPlaying then
+                        fallTrack:Stop(LAND_FADE_OUT)
+                    end
+                end)
+
+                -- استخدام تراك جديد من البول (2 slots) مع تصفير TimePosition عشان النط المتتالي يعمل Cross-fade مطابق للطبيعي
+                if #jumpTracks >= 2 then
+                    local prevTrack = activeJumpTrack
+                    jumpSlot = (jumpSlot % #jumpTracks) + 1
+                    local nextTrack = jumpTracks[jumpSlot]
+
+                    if prevTrack and prevTrack ~= nextTrack and prevTrack.IsPlaying and not jumpTransitionedToFall then
+                        pcall(function() prevTrack:Stop(FALL_TRANSITION) end)
+                    end
+
+                    activeJumpTrack = nextTrack
+                    pcall(function()
+                        if nextTrack.IsPlaying then
+                            nextTrack:Stop(0)
+                        end
+                        nextTrack.TimePosition = 0
+                        nextTrack:Play(JUMP_FADE_IN, 1, 1)
+                    end)
+                end
+
+                -- بعد 0.29 ثانية: نفس لحظة انتقال روبلوكس في FTF من JumpAnim إلى FallAnim بـ Fade 0.30
+                task.delay(JUMP_TO_FALL_DELAY, function()
+                    if not sjEnabled or isHomesteadMotionActive or not isSilentAirborne or jumpToken ~= myToken then return end
+                    local c = Player.Character
+                    local h = c and c:FindFirstChildOfClass("Humanoid")
+                    if h and h.Parent and h.FloorMaterial == Enum.Material.Air and h:GetState() == Enum.HumanoidStateType.Freefall then
+                        jumpTransitionedToFall = true
+                        local jt = activeJumpTrack
+                        pcall(function()
+                            if jt and jt.IsPlaying then
+                                jt:Stop(FALL_TRANSITION)
+                            end
+                            if fallTrack then
+                                if not fallTrack.IsPlaying then
+                                    fallTrack.TimePosition = 0
+                                    fallTrack:Play(FALL_TRANSITION, 1, 1)
+                                end
+                            end
+                        end)
+                    end
+                end)
+            end
+
+            local function OnTouchGround(now, isClimbing)
+                if not isSilentAirborne and not wasAirborne then return end
+                isSilentAirborne = false
+                wasAirborne = false
+                jumpToken = jumpToken + 1
+
+                pcall(function()
+                    if fallTrack and fallTrack.IsPlaying then
+                        fallTrack:Stop(LAND_FADE_OUT)
+                    end
+                end)
+
+                -- لو هبطت بدري قبل انتقال السقوط (أو مسكت سلم)، نزّل الإيدين بنعومة فوراً
+                -- أما لو كان JumpAnim بدأ بالفعل يعمل Fade-out 0.3s فهيكمّل نزوله الطبيعي زي اللعبة بالظبط
+                if isClimbing or not jumpTransitionedToFall then
+                    local jt = activeJumpTrack
+                    if jt then
+                        pcall(function()
+                            if jt.IsPlaying then
+                                jt:Stop(0.12)
+                            end
+                        end)
+                    end
+                end
+            end
+
             local function SetupCharacterAnimations(char, hum)
                 ClearSJCharConnections()
-                jumpTrack = nil
+                StopAllOurTracks(0)
+                jumpTracks = {}
+                jumpSlot = 0
+                activeJumpTrack = nil
                 fallTrack = nil
                 fallAnimIdNum = nil
+                walkAnimIdNum = nil
+                idleAnimIdNums = {}
                 currentAnimator = nil
 
                 local animator = hum:FindFirstChildOfClass("Animator") or hum:WaitForChild("Animator", 3)
@@ -4556,6 +4682,20 @@ local success, err = pcall(function()
                     if fallFolder then
                         fallAnimObj = fallFolder:FindFirstChild("FallAnim") or fallFolder:FindFirstChildOfClass("Animation")
                     end
+                    local walkFolder = animateScript:FindFirstChild("walk")
+                    if walkFolder then
+                        local wObj = walkFolder:FindFirstChild("WalkAnim") or walkFolder:FindFirstChildOfClass("Animation")
+                        if wObj then walkAnimIdNum = ExtractAssetId(wObj.AnimationId) end
+                    end
+                    local idleFolder = animateScript:FindFirstChild("idle")
+                    if idleFolder then
+                        for _, child in ipairs(idleFolder:GetChildren()) do
+                            if child:IsA("Animation") then
+                                local idNum = ExtractAssetId(child.AnimationId)
+                                if idNum then idleAnimIdNums[idNum] = true end
+                            end
+                        end
+                    end
                 end
 
                 local isR6 = (hum.RigType == Enum.HumanoidRigType.R6)
@@ -4563,27 +4703,53 @@ local success, err = pcall(function()
                 local fallAnimId = (fallAnimObj and fallAnimObj.AnimationId ~= "") and fallAnimObj.AnimationId or (isR6 and "rbxassetid://180436148" or "rbxassetid://507767968")
                 fallAnimIdNum = ExtractAssetId(fallAnimId)
 
-                pcall(function()
-                    local jAnim = Instance.new("Animation")
-                    jAnim.AnimationId = jumpAnimId
-                    jumpTrack = animator:LoadAnimation(jAnim)
-                    jumpTrack.Priority = Enum.AnimationPriority.Action
-                    jumpTrack.Looped = true
-                end)
+                -- تحميل نسختين من JumpAnim بنفس خصائص FTF الأصلية بالظبط (Priority = Core, Looped = false)
+                for i = 1, 2 do
+                    pcall(function()
+                        local jAnim = Instance.new("Animation")
+                        jAnim.Name = "GhostSilentJumpAnim_" .. tostring(i)
+                        jAnim.AnimationId = jumpAnimId
+                        local tr = animator:LoadAnimation(jAnim)
+                        tr.Priority = Enum.AnimationPriority.Core
+                        tr.Looped = false
+                        jumpTracks[i] = tr
+                    end)
+                end
 
                 pcall(function()
                     local fAnim = Instance.new("Animation")
+                    fAnim.Name = "GhostSilentFallAnim"
                     fAnim.AnimationId = fallAnimId
                     fallTrack = animator:LoadAnimation(fAnim)
-                    fallTrack.Priority = Enum.AnimationPriority.Action
+                    fallTrack.Priority = Enum.AnimationPriority.Core
                     fallTrack.Looped = true
                 end)
 
-                -- منع أنيميشن السقوط الافتراضي في بداية النطة عشان يشتغل أنيميشن النط بسلاسة
+                -- منع FallAnim المبكر اللي بتشغله اللعبة لحظة ChangeState(Freefall) بدون ما نلمس السقوط العادي من الحواف
                 table.insert(SJCharConnections, animator.AnimationPlayed:Connect(function(track)
                     if not sjEnabled or isHomesteadMotionActive then return end
-                    if os.clock() < suppressFallUntil and track ~= jumpTrack and track ~= fallTrack and IsFallTrack(track) then
-                        pcall(function() track:Stop(0) end)
+                    if isSilentAirborne and not IsOurTrack(track) and IsFallTrack(track) then
+                        pcall(function()
+                            track:AdjustWeight(0, 0)
+                            track:Stop(0)
+                        end)
+                    end
+                end))
+
+                -- رصد الهبوط والانتقال لحالة Running بنفس توقيت المحرك الحقيقي
+                table.insert(SJCharConnections, hum.StateChanged:Connect(function(_, newState)
+                    if not sjEnabled or isHomesteadMotionActive then return end
+                    local now = os.clock()
+                    if newState == Enum.HumanoidStateType.Landed then
+                        OnTouchGround(now, false)
+                    elseif newState == Enum.HumanoidStateType.Running then
+                        runningSince = now
+                        if (now - takeoffAt) >= 0.08 then
+                            OnTouchGround(now, false)
+                        end
+                    elseif newState == Enum.HumanoidStateType.Climbing then
+                        runningSince = now
+                        OnTouchGround(now, true)
                     end
                 end))
             end
@@ -4593,9 +4759,12 @@ local success, err = pcall(function()
                 local hum = char:WaitForChild("Humanoid", 5)
                 if not hum then return end
                 currentHum = hum
+                isSilentAirborne = false
+                jumpTransitionedToFall = false
                 wasAirborne = false
                 takeoffAt = 0
-                groundedAt = os.clock()
+                runningSince = os.clock()
+                prevVy = 0
 
                 if sjEnabled then
                     ApplyJumpStateLock(hum, true)
@@ -4610,7 +4779,7 @@ local success, err = pcall(function()
                 task.spawn(BindCharacter, char)
             end))
 
-            -- تنفيذ النطة الصامتة بأنيميشن مطابق تماماً للنط العادي
+            -- تنفيذ النطة الصامتة بأنيميشن مطابق 100% للطبيعي
             local function DoSilentJump(fromHold)
                 if not sjEnabled or isHomesteadMotionActive then return end
                 if UIS:GetFocusedTextBox() then return end
@@ -4627,16 +4796,14 @@ local success, err = pcall(function()
                 if IsBlockedState(char, hrp, hum) then return end
 
                 local st = hum:GetState()
-                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or (st == Enum.HumanoidStateType.Climbing)
+                local isClimbing = (st == Enum.HumanoidStateType.Climbing)
+                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or isClimbing
                 if not isGrounded then return end
 
-                if groundedAt > 0 then
-                    local sinceLand = now - groundedAt
-                    if fromHold then
-                        if sinceLand < HOLD_LAND_SETTLE then return end
-                    else
-                        if sinceLand < TAP_LAND_SETTLE then return end
-                    end
+                -- في النط المتتالي (هولد Space): ننتظر 1 فريم بعد Landed -> Running زي اللعبة الأصلية بالمللي
+                if fromHold and not isClimbing then
+                    if st ~= Enum.HumanoidStateType.Running then return end
+                    if (now - runningSince) < HOLD_RUNNING_DELAY then return end
                 end
 
                 local jumpVel = GetExactJumpVelocity(hum)
@@ -4645,49 +4812,12 @@ local success, err = pcall(function()
                 lastJumpTime = now
                 takeoffAt = now
                 wasAirborne = false
-                groundedAt = 0
-                suppressFallUntil = now + 0.30
-                jumpToken = jumpToken + 1
-                local myToken = jumpToken
-
-                if currentAnimator then
-                    pcall(function()
-                        for _, t in ipairs(currentAnimator:GetPlayingAnimationTracks()) do
-                            if t ~= jumpTrack and IsFallTrack(t) then
-                                t:Stop(0)
-                            end
-                        end
-                    end)
-                end
 
                 local curVel = hrp.AssemblyLinearVelocity
+                PlayExactJumpSequence(now)
                 hum:ChangeState(Enum.HumanoidStateType.Freefall)
                 hrp.AssemblyLinearVelocity = Vector3.new(curVel.X, jumpVel, curVel.Z)
-
-                pcall(function()
-                    if fallTrack and fallTrack.IsPlaying then
-                        fallTrack:Stop(0.05)
-                    end
-                    if jumpTrack then
-                        jumpTrack:Play(0.1)
-                    end
-                end)
-
-                task.delay(0.30, function()
-                    if not sjEnabled or isHomesteadMotionActive or jumpToken ~= myToken then return end
-                    local c = Player.Character
-                    local h = c and c:FindFirstChildOfClass("Humanoid")
-                    if h and h.Parent and h.FloorMaterial == Enum.Material.Air and h:GetState() == Enum.HumanoidStateType.Freefall then
-                        pcall(function()
-                            if jumpTrack and jumpTrack.IsPlaying then
-                                jumpTrack:Stop(0.15)
-                            end
-                            if fallTrack and not fallTrack.IsPlaying then
-                                fallTrack:Play(0.20)
-                            end
-                        end)
-                    end
-                end)
+                prevVy = jumpVel
             end
 
             table.insert(SJConnections, UIS.JumpRequest:Connect(function()
@@ -4701,8 +4831,9 @@ local success, err = pcall(function()
                 if not sjEnabled or isHomesteadMotionActive then return end
 
                 local char = Player.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if not hum then return end
+                if not hum or not hrp then return end
 
                 local now = os.clock()
                 if (now - lastCheck) >= 0.25 then
@@ -4712,38 +4843,38 @@ local success, err = pcall(function()
                     end
                 end
 
+                local curVy = hrp.AssemblyLinearVelocity.Y
                 local st = hum:GetState()
-                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or (st == Enum.HumanoidStateType.Climbing)
+                local isClimbing = (st == Enum.HumanoidStateType.Climbing)
+                local isGrounded = (hum.FloorMaterial ~= Enum.Material.Air) or isClimbing
 
                 if not isGrounded then
                     wasAirborne = true
-                    groundedAt = 0
+                    -- رصد الدبل جامب في الهوا عشان ياخد نفس أنيميشن النطة الطبيعي
+                    if isSilentAirborne and (now - takeoffAt) >= 0.14 and (curVy - prevVy) >= 16 and curVy >= 18 then
+                        takeoffAt = now
+                        PlayExactJumpSequence(now)
+                    end
                 else
                     local sinceTakeoff = now - takeoffAt
-                    if wasAirborne and sinceTakeoff >= 0.12 then
-                        wasAirborne = false
-                        groundedAt = now
-                        jumpToken = jumpToken + 1
-                        suppressFallUntil = 0
-                        StopAirTracks(0.10)
-                    elseif takeoffAt > 0 and sinceTakeoff >= 0.22 and ((jumpTrack and jumpTrack.IsPlaying) or (fallTrack and fallTrack.IsPlaying)) then
-                        wasAirborne = false
-                        groundedAt = now
-                        jumpToken = jumpToken + 1
-                        suppressFallUntil = 0
-                        StopAirTracks(0.10)
+                    if wasAirborne and sinceTakeoff >= 0.10 then
+                        OnTouchGround(now, isClimbing)
+                    elseif isSilentAirborne and sinceTakeoff >= 0.22 then
+                        OnTouchGround(now, isClimbing)
                     end
 
                     if UIS:IsKeyDown(Enum.KeyCode.Space) and not UIS:GetFocusedTextBox() then
                         DoSilentJump(true)
                     end
                 end
+
+                prevVy = curVy
             end))
 
             CreateToggleCard(
                 ContentFrame_Scripts,
                 "إخفاء صوت النط (FTF)",
-                "يخفي صوت النط عن الكل في السيرفر بأنيميشن طبيعي 100% — اضغط U للتشغيل/الإيقاف.",
+                "يخفي صوت النط عن الكل في السيرفر بأنيميشن مطابق 100% للطبيعي — اضغط U للتشغيل/الإيقاف.",
                 function(state)
                     sjEnabled = state
                     local char = Player.Character
@@ -4752,11 +4883,12 @@ local success, err = pcall(function()
 
                     if not sjEnabled then
                         jumpToken = jumpToken + 1
-                        suppressFallUntil = 0
+                        isSilentAirborne = false
+                        jumpTransitionedToFall = false
                         wasAirborne = false
                         takeoffAt = 0
-                        StopAirTracks(0.08)
-                    elseif not currentAnimator and char and hum then
+                        StopAllOurTracks(0.08)
+                    elseif (not currentAnimator or #jumpTracks == 0) and char and hum then
                         task.spawn(SetupCharacterAnimations, char, hum)
                     end
                 end,
@@ -4766,10 +4898,11 @@ local success, err = pcall(function()
             local function Cleanup()
                 sjEnabled = false
                 jumpToken = jumpToken + 1
-                suppressFallUntil = 0
+                isSilentAirborne = false
+                jumpTransitionedToFall = false
                 wasAirborne = false
                 takeoffAt = 0
-                StopAirTracks(0.05)
+                StopAllOurTracks(0.05)
                 ClearSJCharConnections()
 
                 local char = Player.Character
@@ -6034,5 +6167,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V25 Loaded Successfully (16 Motions + Silent Jump V3 [U])!")
+    print("Ghost Hub V25.1 Loaded Successfully (16 Motions + Exact Silent Jump V4 [U])!")
 end
