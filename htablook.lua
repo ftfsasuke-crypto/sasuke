@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key (Fixed), Homestead Leaves Hider [T], Open Doors Dot (FTF), Homestead 3 Motions [X] (1-3)
--- VERSION: V19 (MODERN PRO UI + HOMESTEAD 3 MOTIONS [X])
+-- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key (Fixed), Homestead Leaves Hider [T], Open Doors Dot (FTF), Homestead 7 Motions [X] (1-7)
+-- VERSION: V19 (MODERN PRO UI + HOMESTEAD 7 MOTIONS [X])
 -- ==========================================
 
 local success, err = pcall(function()
@@ -4041,7 +4041,7 @@ local success, err = pcall(function()
         end)
 
         -- =========================================================
-        -- [6. نظام حركات Homestead المحفوظة (3 حركات مرقمة 1-3 | دبل جامب حقيقي | كاميرا ناعمة + زر اختفاء/ظهور) ]
+        -- [6. نظام حركات Homestead المحفوظة (7 حركات مرقمة 1-7 | دبل جامب حقيقي | كاميرا ناعمة + زر اختفاء/ظهور) ]
         -- =========================================================
         local CleanupHomesteadMotions = (function()
             local MOTION_TRIGGER_KEY = Enum.KeyCode.X
@@ -4080,9 +4080,20 @@ local success, err = pcall(function()
             end
 
             -- دوال مطابقة فورية لقطعة واحدة فقط (O(1) بدون تكرار GetDescendants)
+            local function MatchAnchorBlock3(d)
+                local s = d.Size
+                return math.abs(s.X - 5.0) <= 0.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 5.0) <= 0.5
+            end
+
             local function MatchAnchorPart4(d)
                 local s = d.Size
                 return math.abs(s.X - 10.0) <= 0.6 and math.abs(s.Y - 0.5) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
+            end
+
+            local function MatchAnchorWedge8(d)
+                if not (d:IsA("WedgePart") or d.Name == "Wedge") then return false end
+                local s = d.Size
+                return math.abs(s.X - 1.0) <= 0.5 and math.abs(s.Y - 17.0) <= 1.5 and math.abs(s.Z - 23.0) <= 1.5
             end
 
             local function MatchAnchorFloor9(d)
@@ -4255,6 +4266,205 @@ local success, err = pcall(function()
             			{1.650, Vector3.new(-38.16, 21.15, 120.70), 128.9, Vector3.new(0.0, 1.9, 0.0), "R", Vector3.new(-0.77, -0.07, 0.64)},
             			{1.699, Vector3.new(-38.16, 21.19, 120.70), 116.8, Vector3.new(0.0, 0.4, 0.0), "R", Vector3.new(-0.89, -0.13, 0.45)},
             			{1.750, Vector3.new(-38.16, 21.20, 120.70), 116.4, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(-0.89, -0.13, 0.44)},
+            		}
+            	},
+            	{
+            		num = 4,
+            		id = "Motion4",
+            		displayName = "الحركة الرابعة",
+            		refAnchorPos = Vector3.new(13.40, 6.70, 114.00),
+            		refStandPos = Vector3.new(12.73, 9.20, 114.29),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		allowXCancel = false,
+            		matchPart = MatchAnchorBlock3,
+            		frames = {
+            			{0.000, Vector3.new(12.73, 12.20, 114.29), 99.5, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.09)},
+            			{0.017, Vector3.new(12.73, 12.20, 114.29), 97.6, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.07)},
+            			{0.038, Vector3.new(12.73, 12.82, 114.29), 95.6, Vector3.new(-0.0, 35.7, -0.0), "J", Vector3.new(-0.50, -0.86, 0.05)},
+            			{0.057, Vector3.new(12.73, 13.38, 114.32), 98.3, Vector3.new(0.2, 32.4, 2.4), "F", Vector3.new(-0.47, -0.88, 0.03)},
+            			{0.100, Vector3.new(12.75, 14.73, 114.63), 95.4, Vector3.new(0.2, 22.6, 9.5), "F", Vector3.new(-0.38, -0.93, -0.01)},
+            			{0.135, Vector3.new(12.74, 15.36, 115.03), 90.7, Vector3.new(-0.7, 16.1, 14.2), "F", Vector3.new(-0.31, -0.95, -0.04)},
+            			{0.185, Vector3.new(12.60, 15.90, 115.65), 80.7, Vector3.new(-1.9, 6.3, 10.0), "F", Vector3.new(-0.26, -0.96, -0.07)},
+            			{0.231, Vector3.new(12.69, 15.95, 116.00), 77.9, Vector3.new(-1.7, -3.5, 7.1), "F", Vector3.new(-0.18, -0.98, -0.06)},
+            			{0.267, Vector3.new(12.58, 15.71, 116.25), 101.3, Vector3.new(-0.7, -9.2, 8.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+            			{0.283, Vector3.new(12.84, 16.12, 116.43), 121.1, Vector3.new(-3.2, 29.9, 12.2), "L", Vector3.new(-0.14, -0.98, 0.10)},
+            			{0.317, Vector3.new(13.02, 16.92, 116.81), 177.4, Vector3.new(-0.0, 21.1, 9.8), "R", Vector3.new(-0.01, -0.98, 0.17)},
+            			{0.334, Vector3.new(13.02, 17.54, 116.98), -170.8, Vector3.new(-0.0, 35.7, 9.8), "J", Vector3.new(0.03, -0.98, 0.17)},
+            			{0.350, Vector3.new(13.04, 18.10, 117.12), -164.1, Vector3.new(1.9, 32.4, 8.4), "F", Vector3.new(0.03, -0.98, 0.17)},
+            			{0.400, Vector3.new(13.29, 19.45, 117.43), -172.4, Vector3.new(7.7, 22.6, 4.2), "F", Vector3.new(-0.00, -0.98, 0.18)},
+            			{0.448, Vector3.new(13.81, 20.32, 117.58), 158.3, Vector3.new(9.9, 12.8, 2.5), "F", Vector3.new(-0.15, -0.95, 0.26)},
+            			{0.499, Vector3.new(14.11, 20.70, 117.70), 128.6, Vector3.new(2.8, 3.0, 2.5), "F", Vector3.new(-0.49, -0.82, 0.30)},
+            			{0.517, Vector3.new(14.14, 20.71, 117.75), 121.2, Vector3.new(1.8, -0.3, 2.9), "F", Vector3.new(-0.63, -0.73, 0.28)},
+            			{0.552, Vector3.new(14.12, 20.55, 117.86), 112.9, Vector3.new(-1.6, -7.6, 3.0), "F", Vector3.new(-0.81, -0.55, 0.21)},
+            			{0.600, Vector3.new(14.00, 21.97, 117.89), 101.5, Vector3.new(-3.3, 27.0, 0.7), "F", Vector3.new(-0.88, -0.44, 0.18)},
+            			{0.651, Vector3.new(13.94, 22.83, 117.96), 96.8, Vector3.new(-0.2, 2.7, 0.2), "C", Vector3.new(-0.92, -0.38, 0.11)},
+            			{0.667, Vector3.new(13.91, 22.84, 117.96), 94.6, Vector3.new(-2.6, -0.5, 0.3), "R", Vector3.new(-0.93, -0.36, 0.07)},
+            			{0.684, Vector3.new(13.86, 22.80, 117.97), 93.2, Vector3.new(-3.4, -3.8, 0.3), "F", Vector3.new(-0.93, -0.35, 0.05)},
+            			{0.700, Vector3.new(13.83, 22.82, 117.97), 92.2, Vector3.new(-1.0, 2.3, 0.1), "C", Vector3.new(-0.94, -0.35, 0.04)},
+            			{0.749, Vector3.new(13.83, 22.94, 117.97), 92.0, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.94, -0.34, 0.03)},
+            			{0.800, Vector3.new(13.83, 23.06, 117.97), 93.6, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.94, -0.34, 0.06)},
+            			{0.849, Vector3.new(13.83, 23.18, 117.97), 106.9, Vector3.new(-0.0, 2.4, 0.0), "C", Vector3.new(-0.90, -0.34, 0.27)},
+            			{0.882, Vector3.new(13.90, 23.88, 117.99), 141.8, Vector3.new(-2.2, 37.2, 1.3), "R", Vector3.new(-0.60, -0.28, 0.75)},
+            			{0.933, Vector3.new(13.83, 24.80, 118.12), 160.1, Vector3.new(-1.0, 6.8, 3.1), "R", Vector3.new(-0.34, -0.18, 0.93)},
+            			{0.985, Vector3.new(13.76, 25.00, 118.26), 135.7, Vector3.new(-1.7, 0.9, 2.3), "R", Vector3.new(-0.69, -0.11, 0.72)},
+            			{1.032, Vector3.new(13.66, 25.09, 118.35), 124.1, Vector3.new(-2.1, 2.2, 1.5), "R", Vector3.new(-0.83, -0.07, 0.56)},
+            			{1.083, Vector3.new(13.66, 25.17, 118.35), 125.4, Vector3.new(-0.0, 0.6, 0.0), "R", Vector3.new(-0.81, -0.06, 0.58)},
+            			{1.118, Vector3.new(13.66, 25.18, 118.35), 125.8, Vector3.new(-0.0, 0.2, 0.0), "R", Vector3.new(-0.81, -0.06, 0.58)},
+            		}
+            	},
+            	{
+            		num = 5,
+            		id = "Motion5",
+            		displayName = "الحركة الخامسة",
+            		refAnchorPos = Vector3.new(-48.10, 8.45, 173.50),
+            		refStandPos = Vector3.new(-48.07, 8.70, 173.31),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = true,
+            		allowXCancel = false,
+            		matchPart = MatchAnchorPart4,
+            		frames = {
+            			{0.000, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.020, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.068, Vector3.new(-48.05, 11.70, 173.95), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.118, Vector3.new(-48.02, 11.70, 174.80), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.133, Vector3.new(-48.01, 11.70, 175.08), 2.1, Vector3.new(0.6, 0.0, 17.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.152, Vector3.new(-48.00, 12.17, 175.29), 2.1, Vector3.new(0.6, 36.5, 17.0), "J", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.167, Vector3.new(-47.99, 12.88, 175.65), 9.2, Vector3.new(0.6, 32.4, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.216, Vector3.new(-47.95, 14.23, 176.50), 11.7, Vector3.new(0.6, 22.6, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.234, Vector3.new(-47.94, 14.58, 176.78), 9.8, Vector3.new(0.6, 19.4, 17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.282, Vector3.new(-47.92, 15.24, 177.40), 2.2, Vector3.new(0.4, 10.4, 10.4), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.300, Vector3.new(-47.92, 15.38, 177.54), 2.1, Vector3.new(0.3, 7.1, 8.1), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.349, Vector3.new(-47.92, 16.91, 177.35), 2.1, Vector3.new(-0.3, 26.2, -7.1), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.384, Vector3.new(-47.94, 17.74, 176.97), 2.1, Vector3.new(-0.5, 18.8, -12.5), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.434, Vector3.new(-47.96, 18.38, 176.26), 2.1, Vector3.new(-0.6, 9.8, -17.0), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.473, Vector3.new(-47.98, 18.59, 175.73), 1.8, Vector3.new(-0.4, 2.5, -11.6), "F", Vector3.new(-0.02, -0.76, -0.64)},
+            			{0.489, Vector3.new(-47.99, 18.60, 175.60), -5.1, Vector3.new(-0.4, 0.0, -9.8), "F", Vector3.new(0.06, -0.75, -0.66)},
+            			{0.518, Vector3.new(-47.96, 19.10, 175.64), -47.6, Vector3.new(-2.6, 42.7, 9.1), "L", Vector3.new(0.44, -0.79, -0.43)},
+            			{0.560, Vector3.new(-48.33, 20.35, 176.06), -32.7, Vector3.new(-10.2, 27.1, 10.2), "R", Vector3.new(0.32, -0.80, -0.50)},
+            			{0.592, Vector3.new(-48.60, 21.07, 176.36), -6.8, Vector3.new(-6.0, 14.1, 9.7), "R", Vector3.new(0.09, -0.80, -0.60)},
+            			{0.615, Vector3.new(-48.73, 21.83, 176.56), 3.4, Vector3.new(-6.0, 34.9, 9.7), "J", Vector3.new(-0.00, -0.80, -0.60)},
+            			{0.621, Vector3.new(-48.82, 22.38, 176.70), 2.4, Vector3.new(-4.8, 31.6, 7.7), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.651, Vector3.new(-48.92, 23.21, 176.87), 1.6, Vector3.new(-2.6, 25.9, 4.1), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.686, Vector3.new(-48.98, 23.95, 176.92), 1.6, Vector3.new(-1.1, 19.4, -0.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.733, Vector3.new(-48.99, 24.61, 176.79), 1.6, Vector3.new(-0.1, 10.4, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.783, Vector3.new(-48.99, 24.86, 176.61), 1.6, Vector3.new(-0.1, -0.3, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.820, Vector3.new(-49.00, 24.76, 176.51), 1.6, Vector3.new(-0.1, -6.0, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.866, Vector3.new(-49.00, 24.13, 176.33), 1.6, Vector3.new(-0.1, -16.6, -3.4), "F", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.884, Vector3.new(-49.00, 24.12, 176.32), 1.6, Vector3.new(-0.0, 2.0, -0.1), "C", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.933, Vector3.new(-49.00, 24.51, 176.28), 1.6, Vector3.new(-0.1, 21.4, -2.4), "R", Vector3.new(-0.02, -0.80, -0.60)},
+            			{0.982, Vector3.new(-49.01, 25.15, 176.16), 2.0, Vector3.new(-0.1, 6.6, -2.4), "R", Vector3.new(-0.02, -0.80, -0.60)},
+            			{1.033, Vector3.new(-49.01, 25.32, 176.16), 2.8, Vector3.new(-0.0, 1.5, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+            			{1.083, Vector3.new(-49.01, 25.35, 176.16), 2.9, Vector3.new(-0.0, 0.2, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+            			{1.134, Vector3.new(-49.01, 25.36, 176.16), 2.9, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.03, -0.80, -0.59)},
+            		}
+            	},
+            	{
+            		num = 6,
+            		id = "Motion6",
+            		displayName = "الحركة السادسة",
+            		refAnchorPos = Vector3.new(-8.10, 8.45, 173.50),
+            		refStandPos = Vector3.new(-9.06, 8.70, 173.55),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = true,
+            		allowXCancel = false,
+            		matchPart = MatchAnchorPart4,
+            		frames = {
+            			{0.000, Vector3.new(-9.06, 11.70, 173.55), -1.0, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.80, -0.60)},
+            			{0.051, Vector3.new(-9.07, 11.70, 174.19), -1.4, Vector3.new(-0.3, 0.0, 17.0), "R", Vector3.new(0.02, -0.74, -0.67)},
+            			{0.084, Vector3.new(-9.09, 11.70, 174.76), -2.0, Vector3.new(-0.5, 0.0, 17.0), "R", Vector3.new(0.02, -0.71, -0.70)},
+            			{0.107, Vector3.new(-9.10, 12.32, 175.04), -2.1, Vector3.new(-0.5, 35.7, 17.0), "J", Vector3.new(0.03, -0.70, -0.71)},
+            			{0.117, Vector3.new(-9.11, 12.88, 175.33), 3.4, Vector3.new(-0.6, 32.4, 17.0), "F", Vector3.new(0.02, -0.69, -0.72)},
+            			{0.166, Vector3.new(-9.13, 14.23, 176.18), 6.3, Vector3.new(-0.4, 22.6, 17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.186, Vector3.new(-9.14, 14.58, 176.46), -4.2, Vector3.new(-0.4, 19.4, 17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.233, Vector3.new(-9.15, 15.28, 177.12), -1.4, Vector3.new(-0.2, 9.5, 9.8), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.267, Vector3.new(-9.16, 15.47, 177.36), -1.3, Vector3.new(-0.1, 3.0, 5.1), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.287, Vector3.new(-9.16, 15.49, 177.42), -1.3, Vector3.new(-0.1, -0.3, 2.7), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.332, Vector3.new(-9.16, 17.02, 177.22), -1.3, Vector3.new(0.2, 26.2, -7.1), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.383, Vector3.new(-9.14, 18.07, 176.67), -1.3, Vector3.new(0.3, 16.4, -14.3), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.417, Vector3.new(-9.13, 18.49, 176.13), -1.3, Vector3.new(0.4, 9.8, -17.0), "F", Vector3.new(0.02, -0.68, -0.73)},
+            			{0.470, Vector3.new(-9.12, 18.72, 175.47), -8.5, Vector3.new(0.2, 0.0, -9.8), "F", Vector3.new(0.11, -0.67, -0.74)},
+            			{0.487, Vector3.new(-9.11, 18.70, 175.36), -24.5, Vector3.new(1.7, 0.8, -0.8), "F", Vector3.new(0.32, -0.67, -0.67)},
+            			{0.519, Vector3.new(-9.16, 19.30, 175.73), -39.0, Vector3.new(-8.7, 42.4, 11.8), "L", Vector3.new(0.42, -0.73, -0.54)},
+            			{0.551, Vector3.new(-9.48, 20.35, 176.15), -13.0, Vector3.new(-8.9, 26.6, 11.6), "R", Vector3.new(0.16, -0.72, -0.67)},
+            			{0.585, Vector3.new(-9.72, 21.12, 176.47), -1.2, Vector3.new(-6.0, 20.1, 7.8), "R", Vector3.new(0.01, -0.73, -0.68)},
+            			{0.604, Vector3.new(-9.82, 21.74, 176.59), -0.7, Vector3.new(-6.0, 35.7, 7.8), "J", Vector3.new(0.01, -0.73, -0.68)},
+            			{0.617, Vector3.new(-9.91, 22.30, 176.70), -0.7, Vector3.new(-4.5, 32.4, 5.9), "F", Vector3.new(0.01, -0.73, -0.68)},
+            			{0.649, Vector3.new(-10.00, 23.25, 176.83), -0.8, Vector3.new(-1.6, 25.9, 2.1), "F", Vector3.new(0.01, -0.73, -0.69)},
+            			{0.684, Vector3.new(-10.03, 24.00, 176.81), -0.6, Vector3.new(-0.2, 19.4, -2.5), "F", Vector3.new(0.01, -0.73, -0.69)},
+            			{0.731, Vector3.new(-10.03, 24.70, 176.65), 0.0, Vector3.new(0.0, 9.5, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+            			{0.782, Vector3.new(-10.03, 24.91, 176.48), 0.1, Vector3.new(-0.0, -0.3, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+            			{0.832, Vector3.new(-10.03, 24.63, 176.31), 0.1, Vector3.new(-0.0, -10.1, -3.4), "F", Vector3.new(-0.00, -0.72, -0.69)},
+            			{0.850, Vector3.new(-10.03, 24.77, 176.26), 0.1, Vector3.new(-0.0, 12.4, -2.4), "L", Vector3.new(-0.00, -0.72, -0.69)},
+            			{0.883, Vector3.new(-10.03, 25.11, 176.18), 0.5, Vector3.new(-0.0, 7.2, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+            			{0.933, Vector3.new(-10.03, 25.33, 176.06), 0.9, Vector3.new(-0.0, 3.1, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+            			{0.982, Vector3.new(-10.04, 25.47, 175.94), 0.7, Vector3.new(-0.0, 2.4, -2.4), "R", Vector3.new(-0.01, -0.72, -0.69)},
+            			{1.032, Vector3.new(-10.04, 25.56, 175.94), 0.6, Vector3.new(-0.0, 0.8, -0.0), "R", Vector3.new(-0.01, -0.72, -0.69)},
+            			{1.083, Vector3.new(-10.04, 25.57, 175.94), 0.5, Vector3.new(-0.0, 0.1, -0.0), "R", Vector3.new(-0.01, -0.72, -0.69)},
+            		}
+            	},
+            	{
+            		num = 7,
+            		id = "Motion7",
+            		displayName = "الحركة السابعة",
+            		refAnchorPos = Vector3.new(-19.88, 30.69, 112.00),
+            		refStandPos = Vector3.new(-27.08, 38.59, 107.09),
+            		standRadiusXZ = 1.85,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = true,
+            		allowXCancel = false,
+            		syncCamera = true,
+            		matchPart = MatchAnchorWedge8,
+            		frames = {
+            			{0.000, Vector3.new(-27.08, 41.52, 107.09), 108.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.16, -0.98, 0.06)},
+            			{0.001, Vector3.new(-27.08, 41.52, 107.09), 108.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.16, -0.98, 0.06)},
+            			{0.051, Vector3.new(-27.30, 41.56, 106.42), 108.7, Vector3.new(-5.3, 1.9, -15.8), "R", Vector3.new(-0.16, -0.98, 0.06)},
+            			{0.101, Vector3.new(-27.57, 41.68, 105.62), 108.0, Vector3.new(-5.2, 2.7, -15.9), "R", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.150, Vector3.new(-27.82, 41.82, 104.83), 107.6, Vector3.new(-5.1, 2.4, -15.9), "R", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.201, Vector3.new(-28.08, 41.90, 104.02), 107.1, Vector3.new(-5.0, 1.3, -16.2), "R", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.250, Vector3.new(-28.32, 41.97, 103.22), 106.8, Vector3.new(-4.7, 2.9, -15.6), "R", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.300, Vector3.new(-28.56, 42.10, 102.42), 105.9, Vector3.new(-4.6, 1.0, -15.7), "R", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.351, Vector3.new(-28.79, 41.89, 101.64), 104.6, Vector3.new(-4.6, -8.8, -15.7), "R", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.385, Vector3.new(-28.94, 41.48, 101.11), 104.2, Vector3.new(-4.6, -15.3, -15.7), "R", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.404, Vector3.new(-29.02, 42.09, 100.85), 104.2, Vector3.new(-4.6, 35.7, -15.7), "J", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.418, Vector3.new(-29.09, 42.65, 100.58), 98.9, Vector3.new(-4.2, 32.4, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.467, Vector3.new(-29.30, 44.01, 99.76), 96.5, Vector3.new(-4.2, 22.6, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.503, Vector3.new(-29.44, 44.64, 99.21), 96.5, Vector3.new(-4.2, 16.1, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.517, Vector3.new(-29.51, 44.87, 98.93), 96.5, Vector3.new(-4.2, 12.8, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.568, Vector3.new(-29.72, 45.25, 98.11), 96.6, Vector3.new(-4.2, 3.0, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.619, Vector3.new(-29.93, 45.13, 97.28), 95.4, Vector3.new(-4.3, -6.8, -16.4), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{0.668, Vector3.new(-30.15, 44.53, 96.46), 97.7, Vector3.new(-4.5, -16.6, -16.4), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.717, Vector3.new(-30.38, 43.43, 95.64), 98.1, Vector3.new(-4.5, -26.4, -16.4), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.767, Vector3.new(-30.61, 41.85, 94.83), 98.5, Vector3.new(-4.7, -36.2, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.818, Vector3.new(-30.84, 39.77, 94.01), 98.5, Vector3.new(-4.7, -46.0, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.868, Vector3.new(-31.08, 37.20, 93.19), 98.5, Vector3.new(-4.7, -55.9, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.918, Vector3.new(-31.32, 34.14, 92.38), 96.6, Vector3.new(-4.7, -65.7, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.967, Vector3.new(-31.55, 30.59, 91.56), 98.5, Vector3.new(-4.7, -75.5, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{0.968, Vector3.new(-31.55, 30.59, 91.56), 98.5, Vector3.new(-4.7, -75.5, -16.3), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{1.017, Vector3.new(-31.60, 32.13, 91.37), 98.5, Vector3.new(-2.0, 26.2, -6.9), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{1.051, Vector3.new(-31.70, 32.88, 91.06), 98.5, Vector3.new(-3.3, 19.7, -11.4), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{1.100, Vector3.new(-31.89, 33.55, 90.39), 99.4, Vector3.new(-4.6, 10.7, -16.4), "F", Vector3.new(-0.17, -0.98, 0.05)},
+            			{1.152, Vector3.new(-32.12, 33.82, 89.50), 95.9, Vector3.new(-4.1, 0.0, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.153, Vector3.new(-32.12, 33.82, 89.50), 95.9, Vector3.new(-4.1, 0.0, -16.5), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.201, Vector3.new(-32.31, 33.56, 88.67), 95.1, Vector3.new(-3.8, -9.8, -16.6), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.250, Vector3.new(-32.49, 32.88, 87.91), 97.0, Vector3.new(-3.7, -18.8, -16.6), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.301, Vector3.new(-32.69, 31.56, 87.01), 94.6, Vector3.new(-3.7, -29.4, -16.6), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.301, Vector3.new(-32.69, 31.56, 87.01), 94.6, Vector3.new(-3.7, -29.4, -16.6), "F", Vector3.new(-0.17, -0.98, 0.04)},
+            			{1.352, Vector3.new(-32.86, 29.82, 86.18), 93.2, Vector3.new(-3.3, -39.2, -16.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.401, Vector3.new(-33.02, 27.60, 85.34), 90.9, Vector3.new(-3.1, -49.0, -16.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.451, Vector3.new(-33.17, 24.88, 84.51), 90.9, Vector3.new(-3.1, -58.8, -16.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.500, Vector3.new(-33.33, 21.67, 83.67), 92.8, Vector3.new(-3.1, -68.6, -16.7), "F", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.534, Vector3.new(-33.43, 20.66, 83.13), 98.5, Vector3.new(-2.9, 30.2, -16.0), "L", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.567, Vector3.new(-33.53, 21.57, 82.59), 100.5, Vector3.new(-2.9, 20.0, -15.9), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.618, Vector3.new(-33.68, 22.11, 81.80), 100.5, Vector3.new(-2.9, 7.1, -15.9), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.667, Vector3.new(-33.81, 22.39, 81.07), 100.5, Vector3.new(-2.9, 5.5, -15.9), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.718, Vector3.new(-33.87, 22.58, 80.76), 100.5, Vector3.new(-0.6, 1.7, -3.2), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.735, Vector3.new(-33.88, 22.60, 80.71), 100.5, Vector3.new(-0.6, 1.4, -3.2), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.783, Vector3.new(-33.88, 22.64, 80.70), 100.5, Vector3.new(-0.0, 0.4, -0.0), "R", Vector3.new(-0.17, -0.98, 0.03)},
+            			{1.818, Vector3.new(-33.88, 22.65, 80.70), 100.5, Vector3.new(-0.0, 0.1, -0.0), "R", Vector3.new(-0.17, -0.98, 0.03)},
             		}
             	}
             }
@@ -5408,7 +5618,7 @@ local success, err = pcall(function()
             end
 
 
-            local HomesteadMotionsBtn = CreateToggleButton(ContentFrame_Hattab, "حركات Homestead (1-3) [X]", function(state)
+            local HomesteadMotionsBtn = CreateToggleButton(ContentFrame_Hattab, "حركات Homestead (1-7) [X]", function(state)
                 homesteadMotionsEnabled = state
                 if state then
                     CreateAllMotionSpots()
@@ -5618,5 +5828,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V19 Loaded Successfully (Hattab Hub + 3 Homestead Motions)!")
+    print("Ghost Hub V19 Loaded Successfully (Hattab Hub + 7 Homestead Motions)!")
 end
