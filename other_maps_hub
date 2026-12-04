@@ -1,1 +1,819 @@
+-- ==========================================
+-- GHOST OTHER MAPS HUB (LITE EDITION)
+-- Section: سكربتات لمابات تانيه
+-- Features: Violence District, Flashlight, No Fog, Infinity Zoom
+-- Toggle Key: RightAlt (No conflict with RightShift / RightControl)
+-- ==========================================
+
+local success, err = pcall(function()
+
+    if _G.GhostOtherMapsCleanup then
+        pcall(function() _G.GhostOtherMapsCleanup() end)
+        task.wait(0.1)
+    end
+
+    local GlobalConnections = {}
+    local Players = game:GetService("Players")
+    local Player = Players.LocalPlayer
+    local UIS = game:GetService("UserInputService")
+    local TS = game:GetService("TweenService")
+    local RunService = game:GetService("RunService")
+    local Lighting = game:GetService("Lighting")
+
+    local function GetSafeGuiParent()
+        local s, p = pcall(function()
+            if gethui then return gethui() end
+            return game:GetService("CoreGui")
+        end)
+        if s and p then return p end
+        return Player:WaitForChild("PlayerGui")
+    end
+
+    local CoreGui = GetSafeGuiParent()
+
+    if CoreGui:FindFirstChild("GhostOtherMapsHub") then
+        CoreGui.GhostOtherMapsHub:Destroy()
+    end
+
+    -- ==========================================
+    -- نظام حفظ وإدارة الإضاءة والزوم
+    -- ==========================================
+    local OriginalLighting = {}
+    local isLightingSaved = false
+    local flashLightLoop = nil
+    local noFogLoop = nil
+
+    local OriginalMinZoom = 0.5
+    local OriginalMaxZoom = 128
+
+    pcall(function()
+        if Player then
+            OriginalMinZoom = Player.CameraMinZoomDistance
+            OriginalMaxZoom = Player.CameraMaxZoomDistance
+        end
+    end)
+
+    local function SaveLighting()
+        if not isLightingSaved then
+            pcall(function()
+                OriginalLighting.Ambient = Lighting.Ambient
+                OriginalLighting.OutdoorAmbient = Lighting.OutdoorAmbient
+                OriginalLighting.Brightness = Lighting.Brightness
+                OriginalLighting.ColorShift_Bottom = Lighting.ColorShift_Bottom
+                OriginalLighting.ColorShift_Top = Lighting.ColorShift_Top
+                OriginalLighting.GlobalShadows = Lighting.GlobalShadows
+                OriginalLighting.FogEnd = Lighting.FogEnd
+                OriginalLighting.FogStart = Lighting.FogStart
+
+                local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+                if atmo then
+                    OriginalLighting.AtmosphereDensity = atmo.Density
+                end
+            end)
+            isLightingSaved = true
+        end
+    end
+
+    -- ==========================================
+    -- إعداد الواجهة البسيطة والعصرية
+    -- ==========================================
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "GhostOtherMapsHub"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    ScreenGui.Parent = CoreGui
+
+    local bgColor = Color3.fromRGB(12, 16, 28)
+    local topBarColor = Color3.fromRGB(9, 12, 22)
+    local elementColor = Color3.fromRGB(20, 28, 46)
+    local hoverColor = Color3.fromRGB(28, 40, 66)
+    local borderColor = Color3.fromRGB(38, 54, 88)
+    local textColor = Color3.fromRGB(242, 246, 255)
+    local subTextColor = Color3.fromRGB(145, 162, 195)
+    local accentColor = Color3.fromRGB(0, 200, 255)
+    local goldColor = Color3.fromRGB(255, 210, 65)
+    local onColor = Color3.fromRGB(46, 204, 166)
+    local offColor = Color3.fromRGB(235, 78, 78)
+
+    local tweenInfoFast = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local tweenInfoSmooth = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    local tweenInfoClose = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+    -- زر مصغر عائم لفتح الواجهة عند التصغير (يعمل على PC والموبايل)
+    local MiniToggleBtn = Instance.new("TextButton")
+    MiniToggleBtn.Name = "MiniToggleBtn"
+    MiniToggleBtn.Size = UDim2.new(0, 128, 0, 34)
+    MiniToggleBtn.Position = UDim2.new(0, 18, 0, 18)
+    MiniToggleBtn.BackgroundColor3 = topBarColor
+    MiniToggleBtn.Text = "سكربتات تانيه"
+    MiniToggleBtn.TextColor3 = accentColor
+    MiniToggleBtn.Font = Enum.Font.GothamBold
+    MiniToggleBtn.TextSize = 12
+    MiniToggleBtn.AutoButtonColor = false
+    MiniToggleBtn.Visible = false
+    MiniToggleBtn.Active = true
+    MiniToggleBtn.Parent = ScreenGui
+    Instance.new("UICorner", MiniToggleBtn).CornerRadius = UDim.new(0, 8)
+
+    local MiniStroke = Instance.new("UIStroke")
+    MiniStroke.Color = accentColor
+    MiniStroke.Thickness = 1.3
+    MiniStroke.Transparency = 0.25
+    MiniStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    MiniStroke.Parent = MiniToggleBtn
+
+    -- الإطار الرئيسي
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Size = UDim2.new(0, 440, 0, 405)
+    MainFrame.Position = UDim2.new(0.5, -220, 0.5, -202)
+    MainFrame.BackgroundColor3 = bgColor
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.ClipsDescendants = true
+    MainFrame.Visible = false
+    MainFrame.Parent = ScreenGui
+
+    local MainGradient = Instance.new("UIGradient")
+    MainGradient.Rotation = 135
+    MainGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 24, 42)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(12, 16, 28)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 11, 20))
+    })
+    MainGradient.Parent = MainFrame
+
+    local MainUIScale = Instance.new("UIScale")
+    MainUIScale.Scale = 1
+    MainUIScale.Parent = MainFrame
+
+    local HubModal = Instance.new("TextButton")
+    HubModal.Size = UDim2.new(0, 0, 0, 0)
+    HubModal.BackgroundTransparency = 1
+    HubModal.Text = ""
+    HubModal.Modal = true
+    HubModal.Parent = MainFrame
+
+    Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+
+    local MainStroke = Instance.new("UIStroke")
+    MainStroke.Color = Color3.fromRGB(36, 118, 200)
+    MainStroke.Thickness = 1.5
+    MainStroke.Transparency = 0.22
+    MainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    MainStroke.Parent = MainFrame
+
+    -- البار العلوي
+    local TopBar = Instance.new("Frame")
+    TopBar.Size = UDim2.new(1, 0, 0, 44)
+    TopBar.BackgroundColor3 = topBarColor
+    TopBar.BorderSizePixel = 0
+    TopBar.ZIndex = 3
+    TopBar.Parent = MainFrame
+    Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+    local TopBarBottomFix = Instance.new("Frame")
+    TopBarBottomFix.Size = UDim2.new(1, 0, 0, 12)
+    TopBarBottomFix.Position = UDim2.new(0, 0, 1, -12)
+    TopBarBottomFix.BackgroundColor3 = topBarColor
+    TopBarBottomFix.BorderSizePixel = 0
+    TopBarBottomFix.ZIndex = 3
+    TopBarBottomFix.Parent = TopBar
+
+    local TopBarLine = Instance.new("Frame")
+    TopBarLine.Size = UDim2.new(1, 0, 0, 2)
+    TopBarLine.Position = UDim2.new(0, 0, 1, -1)
+    TopBarLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    TopBarLine.BorderSizePixel = 0
+    TopBarLine.ZIndex = 4
+    TopBarLine.Parent = TopBar
+
+    local TopLineGrad = Instance.new("UIGradient")
+    TopLineGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 210, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(95, 130, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(46, 204, 166))
+    })
+    TopLineGrad.Parent = TopBarLine
+
+    local TitleHolder = Instance.new("Frame")
+    TitleHolder.Size = UDim2.new(1, -100, 1, 0)
+    TitleHolder.Position = UDim2.new(0, 14, 0, 0)
+    TitleHolder.BackgroundTransparency = 1
+    TitleHolder.ZIndex = 4
+    TitleHolder.Parent = TopBar
+
+    local TitleHolderLayout = Instance.new("UIListLayout")
+    TitleHolderLayout.FillDirection = Enum.FillDirection.Horizontal
+    TitleHolderLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    TitleHolderLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    TitleHolderLayout.Padding = UDim.new(0, 8)
+    TitleHolderLayout.Parent = TitleHolder
+
+    local TitleDot = Instance.new("Frame")
+    TitleDot.Size = UDim2.new(0, 9, 0, 9)
+    TitleDot.BackgroundColor3 = accentColor
+    TitleDot.BorderSizePixel = 0
+    TitleDot.LayoutOrder = 1
+    TitleDot.ZIndex = 4
+    TitleDot.Parent = TitleHolder
+    Instance.new("UICorner", TitleDot).CornerRadius = UDim.new(1, 0)
+
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(0, 0, 1, 0)
+    Title.AutomaticSize = Enum.AutomaticSize.X
+    Title.BackgroundTransparency = 1
+    Title.Text = "سكربتات لمابات تانيه"
+    Title.TextColor3 = textColor
+    Title.Font = Enum.Font.GothamBold
+    Title.TextSize = 15
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.LayoutOrder = 2
+    Title.ZIndex = 4
+    Title.Parent = TitleHolder
+
+    local HubBadge = Instance.new("TextLabel")
+    HubBadge.Size = UDim2.new(0, 52, 0, 20)
+    HubBadge.BackgroundColor3 = Color3.fromRGB(24, 36, 62)
+    HubBadge.Text = "EXTRA"
+    HubBadge.TextColor3 = goldColor
+    HubBadge.Font = Enum.Font.GothamBold
+    HubBadge.TextSize = 10
+    HubBadge.LayoutOrder = 3
+    HubBadge.ZIndex = 4
+    HubBadge.Parent = TitleHolder
+    Instance.new("UICorner", HubBadge).CornerRadius = UDim.new(0, 6)
+    local HubBadgeStroke = Instance.new("UIStroke", HubBadge)
+    HubBadgeStroke.Color = goldColor
+    HubBadgeStroke.Transparency = 0.6
+    HubBadgeStroke.Thickness = 1
+
+    local CloseBtn = Instance.new("TextButton")
+    CloseBtn.Size = UDim2.new(0, 28, 0, 26)
+    CloseBtn.Position = UDim2.new(1, -38, 0.5, -13)
+    CloseBtn.BackgroundColor3 = Color3.fromRGB(30, 38, 58)
+    CloseBtn.BackgroundTransparency = 0.45
+    CloseBtn.Text = "X"
+    CloseBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+    CloseBtn.Font = Enum.Font.GothamBold
+    CloseBtn.TextSize = 13
+    CloseBtn.AutoButtonColor = false
+    CloseBtn.ZIndex = 4
+    CloseBtn.Parent = TopBar
+    Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+    local MinimizeBtn = Instance.new("TextButton")
+    MinimizeBtn.Size = UDim2.new(0, 28, 0, 26)
+    MinimizeBtn.Position = UDim2.new(1, -72, 0.5, -13)
+    MinimizeBtn.BackgroundColor3 = Color3.fromRGB(30, 38, 58)
+    MinimizeBtn.BackgroundTransparency = 0.45
+    MinimizeBtn.Text = "—"
+    MinimizeBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+    MinimizeBtn.Font = Enum.Font.GothamBold
+    MinimizeBtn.TextSize = 13
+    MinimizeBtn.AutoButtonColor = false
+    MinimizeBtn.ZIndex = 4
+    MinimizeBtn.Parent = TopBar
+    Instance.new("UICorner", MinimizeBtn).CornerRadius = UDim.new(0, 6)
+
+    -- إطار المحتوى
+    local ContentFrame = Instance.new("ScrollingFrame")
+    ContentFrame.Size = UDim2.new(1, 0, 1, -72)
+    ContentFrame.Position = UDim2.new(0, 0, 0, 46)
+    ContentFrame.BackgroundTransparency = 1
+    ContentFrame.BorderSizePixel = 0
+    ContentFrame.ScrollBarThickness = 4
+    ContentFrame.ScrollBarImageColor3 = Color3.fromRGB(0, 170, 235)
+    ContentFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    ContentFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    ContentFrame.ZIndex = 2
+    ContentFrame.Parent = MainFrame
+
+    local ContentLayout = Instance.new("UIListLayout")
+    ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ContentLayout.Padding = UDim.new(0, 9)
+    ContentLayout.Parent = ContentFrame
+
+    local ContentPadding = Instance.new("UIPadding")
+    ContentPadding.PaddingTop = UDim.new(0, 12)
+    ContentPadding.PaddingLeft = UDim.new(0, 14)
+    ContentPadding.PaddingRight = UDim.new(0, 14)
+    ContentPadding.PaddingBottom = UDim.new(0, 14)
+    ContentPadding.Parent = ContentFrame
+
+    ContentLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        ContentFrame.CanvasSize = UDim2.new(0, 0, 0, ContentLayout.AbsoluteContentSize.Y + 24)
+    end)
+
+    -- الشريط السفلي
+    local FooterBar = Instance.new("Frame")
+    FooterBar.Size = UDim2.new(1, 0, 0, 26)
+    FooterBar.Position = UDim2.new(0, 0, 1, -26)
+    FooterBar.BackgroundColor3 = topBarColor
+    FooterBar.BorderSizePixel = 0
+    FooterBar.ZIndex = 3
+    FooterBar.Parent = MainFrame
+
+    local FooterLine = Instance.new("Frame")
+    FooterLine.Size = UDim2.new(1, 0, 0, 1)
+    FooterLine.BackgroundColor3 = Color3.fromRGB(32, 46, 74)
+    FooterLine.BorderSizePixel = 0
+    FooterLine.ZIndex = 4
+    FooterLine.Parent = FooterBar
+
+    local FooterText = Instance.new("TextLabel")
+    FooterText.Size = UDim2.new(1, -16, 1, 0)
+    FooterText.Position = UDim2.new(0, 8, 0, 0)
+    FooterText.BackgroundTransparency = 1
+    FooterText.Text = "اضغط RightAlt لإخفاء أو إظهار الواجهة"
+    FooterText.TextColor3 = subTextColor
+    FooterText.Font = Enum.Font.Gotham
+    FooterText.TextSize = 10
+    FooterText.TextXAlignment = Enum.TextXAlignment.Center
+    FooterText.ZIndex = 4
+    FooterText.Parent = FooterBar
+
+    -- دالة إنشاء عنوان القسم
+    local function CreateSectionHeader(text, layoutOrder)
+        local Holder = Instance.new("Frame")
+        Holder.Size = UDim2.new(1, 0, 0, 22)
+        Holder.BackgroundTransparency = 1
+        Holder.LayoutOrder = layoutOrder or 1
+        Holder.Parent = ContentFrame
+
+        local Lbl = Instance.new("TextLabel")
+        Lbl.Size = UDim2.new(1, -4, 1, 0)
+        Lbl.BackgroundTransparency = 1
+        Lbl.Text = text
+        Lbl.TextColor3 = accentColor
+        Lbl.Font = Enum.Font.GothamBold
+        Lbl.TextSize = 12
+        Lbl.TextXAlignment = Enum.TextXAlignment.Right
+        Lbl.Parent = Holder
+
+        local Line = Instance.new("Frame")
+        Line.Size = UDim2.new(1, 0, 0, 1)
+        Line.Position = UDim2.new(0, 0, 1, -1)
+        Line.BackgroundColor3 = Color3.fromRGB(35, 50, 82)
+        Line.BorderSizePixel = 0
+        Line.Parent = Holder
+
+        return Holder
+    end
+
+    -- دالة إنشاء زر تشغيل سكربت
+    local function CreateScriptButton(text, scriptUrl, layoutOrder, descText)
+        local Btn = Instance.new("TextButton")
+        Btn.Size = UDim2.new(1, 0, 0, 58)
+        Btn.BackgroundColor3 = elementColor
+        Btn.Text = ""
+        Btn.AutoButtonColor = false
+        Btn.LayoutOrder = layoutOrder
+        Btn.Parent = ContentFrame
+
+        Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 9)
+
+        local Stroke = Instance.new("UIStroke")
+        Stroke.Color = borderColor
+        Stroke.Thickness = 1.2
+        Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        Stroke.Parent = Btn
+
+        local RightAccent = Instance.new("Frame")
+        RightAccent.Size = UDim2.new(0, 3, 0.56, 0)
+        RightAccent.Position = UDim2.new(1, -5, 0.22, 0)
+        RightAccent.BackgroundColor3 = accentColor
+        RightAccent.BorderSizePixel = 0
+        RightAccent.Parent = Btn
+        Instance.new("UICorner", RightAccent).CornerRadius = UDim.new(1, 0)
+
+        local TitleLbl = Instance.new("TextLabel")
+        TitleLbl.Size = UDim2.new(1, -118, 0, 22)
+        TitleLbl.Position = UDim2.new(0, 102, 0, 8)
+        TitleLbl.BackgroundTransparency = 1
+        TitleLbl.Text = text
+        TitleLbl.TextColor3 = textColor
+        TitleLbl.Font = Enum.Font.GothamBold
+        TitleLbl.TextSize = 14
+        TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+        TitleLbl.Parent = Btn
+
+        local SubLbl = Instance.new("TextLabel")
+        SubLbl.Size = UDim2.new(1, -118, 0, 20)
+        SubLbl.Position = UDim2.new(0, 102, 0, 31)
+        SubLbl.BackgroundTransparency = 1
+        SubLbl.Text = descText
+        SubLbl.TextColor3 = subTextColor
+        SubLbl.Font = Enum.Font.Gotham
+        SubLbl.TextSize = 10
+        SubLbl.TextXAlignment = Enum.TextXAlignment.Right
+        SubLbl.Parent = Btn
+
+        local RunPill = Instance.new("TextLabel")
+        RunPill.Size = UDim2.new(0, 76, 0, 28)
+        RunPill.Position = UDim2.new(0, 14, 0.5, -14)
+        RunPill.BackgroundColor3 = Color3.fromRGB(16, 46, 78)
+        RunPill.Text = "تشغيل ◀"
+        RunPill.TextColor3 = accentColor
+        RunPill.Font = Enum.Font.GothamBold
+        RunPill.TextSize = 11
+        RunPill.Parent = Btn
+        Instance.new("UICorner", RunPill).CornerRadius = UDim.new(0, 6)
+        local PillStroke = Instance.new("UIStroke", RunPill)
+        PillStroke.Color = accentColor
+        PillStroke.Transparency = 0.55
+        PillStroke.Thickness = 1
+
+        Btn.MouseEnter:Connect(function()
+            pcall(function()
+                TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = hoverColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = accentColor}):Play()
+                TS:Create(RunPill, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(0, 165, 230), TextColor3 = Color3.fromRGB(10, 15, 25)}):Play()
+            end)
+        end)
+        Btn.MouseLeave:Connect(function()
+            pcall(function()
+                TS:Create(Btn, tweenInfoFast, {BackgroundColor3 = elementColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = borderColor}):Play()
+                TS:Create(RunPill, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(16, 46, 78), TextColor3 = accentColor}):Play()
+            end)
+        end)
+
+        Btn.MouseButton1Click:Connect(function()
+            local originalText = TitleLbl.Text
+            TitleLbl.Text = "جاري التحميل..."
+            TitleLbl.TextColor3 = goldColor
+
+            task.spawn(function()
+                local okRun = pcall(function()
+                    loadstring(game:HttpGet(scriptUrl))()
+                end)
+
+                if okRun then
+                    TitleLbl.Text = "تم التشغيل بنجاح!"
+                    TitleLbl.TextColor3 = onColor
+                else
+                    TitleLbl.Text = "فشل! (الإكسكيوتر لا يدعمه)"
+                    TitleLbl.TextColor3 = offColor
+                end
+                task.wait(2.5)
+                if TitleLbl and TitleLbl.Parent then
+                    TitleLbl.Text = originalText
+                    TitleLbl.TextColor3 = textColor
+                end
+            end)
+        end)
+
+        return Btn
+    end
+
+    -- دالة إنشاء بطاقة تفعيل (ON / OFF)
+    local function CreateToggleCard(titleText, descText, layoutOrder, onToggleCallback)
+        local Card = Instance.new("Frame")
+        Card.Size = UDim2.new(1, 0, 0, 62)
+        Card.BackgroundColor3 = elementColor
+        Card.LayoutOrder = layoutOrder
+        Card.Parent = ContentFrame
+        Instance.new("UICorner", Card).CornerRadius = UDim.new(0, 9)
+
+        local Stroke = Instance.new("UIStroke")
+        Stroke.Color = borderColor
+        Stroke.Thickness = 1.2
+        Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        Stroke.Parent = Card
+
+        local TitleLbl = Instance.new("TextLabel")
+        TitleLbl.Size = UDim2.new(1, -128, 0, 22)
+        TitleLbl.Position = UDim2.new(0, 114, 0, 9)
+        TitleLbl.BackgroundTransparency = 1
+        TitleLbl.Text = titleText
+        TitleLbl.TextColor3 = textColor
+        TitleLbl.Font = Enum.Font.GothamBold
+        TitleLbl.TextSize = 13
+        TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+        TitleLbl.Parent = Card
+
+        local DescLbl = Instance.new("TextLabel")
+        DescLbl.Size = UDim2.new(1, -128, 0, 24)
+        DescLbl.Position = UDim2.new(0, 114, 0, 32)
+        DescLbl.BackgroundTransparency = 1
+        DescLbl.Text = descText
+        DescLbl.TextColor3 = subTextColor
+        DescLbl.Font = Enum.Font.Gotham
+        DescLbl.TextSize = 10
+        DescLbl.TextXAlignment = Enum.TextXAlignment.Right
+        DescLbl.TextWrapped = true
+        DescLbl.Parent = Card
+
+        local SwitchTrack = Instance.new("Frame")
+        SwitchTrack.Size = UDim2.new(0, 44, 0, 22)
+        SwitchTrack.Position = UDim2.new(0, 14, 0.5, -11)
+        SwitchTrack.BackgroundColor3 = Color3.fromRGB(36, 44, 66)
+        SwitchTrack.BorderSizePixel = 0
+        SwitchTrack.Parent = Card
+        Instance.new("UICorner", SwitchTrack).CornerRadius = UDim.new(1, 0)
+
+        local SwitchStroke = Instance.new("UIStroke")
+        SwitchStroke.Color = Color3.fromRGB(60, 75, 110)
+        SwitchStroke.Thickness = 1
+        SwitchStroke.Parent = SwitchTrack
+
+        local SwitchKnob = Instance.new("Frame")
+        SwitchKnob.Size = UDim2.new(0, 16, 0, 16)
+        SwitchKnob.Position = UDim2.new(0, 3, 0.5, -8)
+        SwitchKnob.BackgroundColor3 = Color3.fromRGB(205, 215, 230)
+        SwitchKnob.BorderSizePixel = 0
+        SwitchKnob.Parent = SwitchTrack
+        Instance.new("UICorner", SwitchKnob).CornerRadius = UDim.new(1, 0)
+
+        local StatusLbl = Instance.new("TextLabel")
+        StatusLbl.Size = UDim2.new(0, 38, 0, 22)
+        StatusLbl.Position = UDim2.new(0, 64, 0.5, -11)
+        StatusLbl.BackgroundColor3 = Color3.fromRGB(52, 26, 34)
+        StatusLbl.Text = "OFF"
+        StatusLbl.TextColor3 = offColor
+        StatusLbl.Font = Enum.Font.GothamBold
+        StatusLbl.TextSize = 11
+        StatusLbl.Parent = Card
+        Instance.new("UICorner", StatusLbl).CornerRadius = UDim.new(0, 5)
+
+        local ClickArea = Instance.new("TextButton")
+        ClickArea.Size = UDim2.new(1, 0, 1, 0)
+        ClickArea.BackgroundTransparency = 1
+        ClickArea.Text = ""
+        ClickArea.ZIndex = 10
+        ClickArea.Parent = Card
+
+        local isToggled = false
+
+        ClickArea.MouseEnter:Connect(function()
+            pcall(function()
+                TS:Create(Card, tweenInfoFast, {BackgroundColor3 = hoverColor}):Play()
+                if not isToggled then
+                    TS:Create(Stroke, tweenInfoFast, {Color = Color3.fromRGB(65, 95, 145)}):Play()
+                end
+            end)
+        end)
+        ClickArea.MouseLeave:Connect(function()
+            pcall(function()
+                TS:Create(Card, tweenInfoFast, {BackgroundColor3 = elementColor}):Play()
+                TS:Create(Stroke, tweenInfoFast, {Color = isToggled and onColor or borderColor}):Play()
+            end)
+        end)
+
+        ClickArea.MouseButton1Click:Connect(function()
+            isToggled = not isToggled
+            pcall(function()
+                if isToggled then
+                    StatusLbl.Text = "ON"
+                    TS:Create(StatusLbl, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(20, 62, 52), TextColor3 = onColor}):Play()
+                    TS:Create(SwitchTrack, tweenInfoFast, {BackgroundColor3 = onColor}):Play()
+                    TS:Create(SwitchStroke, tweenInfoFast, {Color = onColor}):Play()
+                    TS:Create(SwitchKnob, tweenInfoFast, {Position = UDim2.new(1, -19, 0.5, -8), BackgroundColor3 = Color3.fromRGB(255, 255, 255)}):Play()
+                    TS:Create(Stroke, tweenInfoFast, {Color = onColor}):Play()
+                else
+                    StatusLbl.Text = "OFF"
+                    TS:Create(StatusLbl, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(52, 26, 34), TextColor3 = offColor}):Play()
+                    TS:Create(SwitchTrack, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(36, 44, 66)}):Play()
+                    TS:Create(SwitchStroke, tweenInfoFast, {Color = Color3.fromRGB(60, 75, 110)}):Play()
+                    TS:Create(SwitchKnob, tweenInfoFast, {Position = UDim2.new(0, 3, 0.5, -8), BackgroundColor3 = Color3.fromRGB(205, 215, 230)}):Play()
+                    TS:Create(Stroke, tweenInfoFast, {Color = borderColor}):Play()
+                end
+            end)
+            pcall(function() onToggleCallback(isToggled) end)
+        end)
+
+        return Card
+    end
+
+    -- ==========================================
+    -- عناصر قسم: سكربتات لمابات تانيه
+    -- ==========================================
+    CreateSectionHeader("سكربتات لمابات تانيه", 1)
+
+    CreateScriptButton(
+        "ViolenceDistrict Script",
+        "https://raw.githubusercontent.com/lixxWW/ViolenceDistrict/refs/heads/main/ViolenceDistrict.lua",
+        2,
+        "تشغيل سكربت ماب Violence District"
+    )
+
+    CreateToggleCard(
+        "Flashlight",
+        "يزيد إضاءة الماب بشكل قوي لرؤية واضحة في الأماكن المظلمة.",
+        3,
+        function(state)
+            if state then
+                SaveLighting()
+                if flashLightLoop then flashLightLoop:Disconnect() end
+                flashLightLoop = RunService.RenderStepped:Connect(function()
+                    Lighting.Ambient = Color3.fromRGB(220, 220, 220)
+                    Lighting.OutdoorAmbient = Color3.fromRGB(220, 220, 220)
+                    Lighting.Brightness = 4
+                    Lighting.GlobalShadows = false
+                end)
+            else
+                if flashLightLoop then flashLightLoop:Disconnect() flashLightLoop = nil end
+                if isLightingSaved then
+                    pcall(function()
+                        Lighting.Ambient = OriginalLighting.Ambient
+                        Lighting.OutdoorAmbient = OriginalLighting.OutdoorAmbient
+                        Lighting.Brightness = OriginalLighting.Brightness
+                        Lighting.GlobalShadows = OriginalLighting.GlobalShadows
+                    end)
+                end
+            end
+        end
+    )
+
+    CreateToggleCard(
+        "No Fog",
+        "يزيل الضباب والغيوم من اللعبة لزيادة مدى الرؤية والوضوح.",
+        4,
+        function(state)
+            if state then
+                SaveLighting()
+                if noFogLoop then noFogLoop:Disconnect() end
+                noFogLoop = RunService.RenderStepped:Connect(function()
+                    Lighting.FogEnd = 100000
+                    Lighting.FogStart = 0
+                    local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+                    if atmo then atmo.Density = 0 end
+                end)
+            else
+                if noFogLoop then noFogLoop:Disconnect() noFogLoop = nil end
+                if isLightingSaved then
+                    pcall(function()
+                        Lighting.FogEnd = OriginalLighting.FogEnd
+                        Lighting.FogStart = OriginalLighting.FogStart
+                        local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+                        if atmo and OriginalLighting.AtmosphereDensity then
+                            atmo.Density = OriginalLighting.AtmosphereDensity
+                        end
+                    end)
+                end
+            end
+        end
+    )
+
+    CreateToggleCard(
+        "Infinity Zoom",
+        "يسمح لك بالتبعيد لمدى لا نهائي والدخول في منظور الشخص الأول (First Person).",
+        5,
+        function(state)
+            pcall(function()
+                if state then
+                    OriginalMinZoom = Player.CameraMinZoomDistance
+                    OriginalMaxZoom = Player.CameraMaxZoomDistance
+                    Player.CameraMinZoomDistance = 0.5
+                    Player.CameraMaxZoomDistance = 100000
+                else
+                    Player.CameraMinZoomDistance = OriginalMinZoom
+                    Player.CameraMaxZoomDistance = OriginalMaxZoom
+                end
+            end)
+        end
+    )
+
+    -- ==========================================
+    -- التحكم في الفتح والإغلاق والسحب
+    -- ==========================================
+    local isHubOpen = true
+
+    local function ToggleHub(state)
+        isHubOpen = state
+        if state then
+            MiniToggleBtn.Visible = false
+            MainUIScale.Scale = 0.94
+            MainFrame.Visible = true
+            pcall(function()
+                TS:Create(MainUIScale, tweenInfoSmooth, {Scale = 1}):Play()
+                UIS.MouseIconEnabled = true
+                UIS.MouseBehavior = Enum.MouseBehavior.Default
+            end)
+        else
+            pcall(function()
+                local closeTween = TS:Create(MainUIScale, tweenInfoClose, {Scale = 0.94})
+                closeTween:Play()
+                closeTween.Completed:Wait()
+            end)
+            if not isHubOpen then
+                MainFrame.Visible = false
+                MiniToggleBtn.Visible = true
+            end
+        end
+    end
+
+    table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gpe)
+        if not gpe and input.KeyCode == Enum.KeyCode.RightAlt then
+            ToggleHub(not isHubOpen)
+        end
+    end))
+
+    local function AddTopBarHover(button, textHoverColor, bgHoverColor)
+        button.MouseEnter:Connect(function()
+            pcall(function()
+                TS:Create(button, tweenInfoFast, {TextColor3 = textHoverColor, BackgroundColor3 = bgHoverColor, BackgroundTransparency = 0.1}):Play()
+            end)
+        end)
+        button.MouseLeave:Connect(function()
+            pcall(function()
+                TS:Create(button, tweenInfoFast, {TextColor3 = Color3.fromRGB(220, 225, 235), BackgroundColor3 = Color3.fromRGB(30, 38, 58), BackgroundTransparency = 0.45}):Play()
+            end)
+        end)
+    end
+
+    AddTopBarHover(CloseBtn, Color3.fromRGB(255, 255, 255), Color3.fromRGB(215, 55, 65))
+    AddTopBarHover(MinimizeBtn, Color3.fromRGB(255, 255, 255), Color3.fromRGB(50, 72, 112))
+
+    MinimizeBtn.MouseButton1Click:Connect(function()
+        ToggleHub(false)
+    end)
+
+    -- سحب سلس للنافذة الرئيسية وللزر المصغر بدون تعارض بين السحب والضغط
+    local function MakeDraggable(dragPart, targetFrame, onClickCallback)
+        local dragging, dragInput, dragStart, startPos, moved
+        dragPart.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                moved = false
+                dragStart = input.Position
+                startPos = targetFrame.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                        if not moved and onClickCallback then
+                            onClickCallback()
+                        end
+                    end
+                end)
+            end
+        end)
+        dragPart.InputChanged:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+                dragInput = input
+            end
+        end)
+        table.insert(GlobalConnections, UIS.InputChanged:Connect(function(input)
+            if input == dragInput and dragging then
+                local delta = input.Position - dragStart
+                if delta.Magnitude > 5 then moved = true end
+                targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end))
+    end
+
+    MakeDraggable(TopBar, MainFrame, nil)
+    MakeDraggable(MiniToggleBtn, MiniToggleBtn, function()
+        ToggleHub(true)
+    end)
+
+    -- دالة التنظيف الكاملة عند الإغلاق
+    _G.GhostOtherMapsCleanup = function()
+        for _, conn in ipairs(GlobalConnections) do
+            if conn then pcall(function() conn:Disconnect() end) end
+        end
+
+        if flashLightLoop then flashLightLoop:Disconnect() flashLightLoop = nil end
+        if noFogLoop then noFogLoop:Disconnect() noFogLoop = nil end
+
+        if isLightingSaved then
+            pcall(function()
+                Lighting.Ambient = OriginalLighting.Ambient
+                Lighting.OutdoorAmbient = OriginalLighting.OutdoorAmbient
+                Lighting.Brightness = OriginalLighting.Brightness
+                Lighting.GlobalShadows = OriginalLighting.GlobalShadows
+                Lighting.FogEnd = OriginalLighting.FogEnd
+                Lighting.FogStart = OriginalLighting.FogStart
+                local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+                if atmo and OriginalLighting.AtmosphereDensity then
+                    atmo.Density = OriginalLighting.AtmosphereDensity
+                end
+            end)
+        end
+
+        pcall(function()
+            if OriginalMinZoom then Player.CameraMinZoomDistance = OriginalMinZoom end
+            if OriginalMaxZoom then Player.CameraMaxZoomDistance = OriginalMaxZoom end
+        end)
+
+        if CoreGui:FindFirstChild("GhostOtherMapsHub") then
+            CoreGui.GhostOtherMapsHub:Destroy()
+        end
+        _G.GhostOtherMapsCleanup = nil
+    end
+
+    CloseBtn.MouseButton1Click:Connect(function()
+        if _G.GhostOtherMapsCleanup then
+            pcall(function() _G.GhostOtherMapsCleanup() end)
+        end
+    end)
+
+    ToggleHub(true)
+end)
+
+if not success then
+    warn("Ghost Other Maps Hub Error: " .. tostring(err))
+else
+    print("Ghost Other Maps Hub Loaded Successfully!")
+end
 
