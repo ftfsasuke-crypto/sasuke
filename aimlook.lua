@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Auto Hammer, Open Doors Dot, Homestead 17 Motions [X], Silent Jump [U]
--- VERSION: V25.2 (17 MOTIONS + MIX #1 + NEW #8 & #17 + MODULAR PASTEBIN)
+-- Integrated Tools: Homestead Leaves [T], Auto Hammer, Open Doors Dot, Homestead 19 Motions [X], Silent Jump [U], Transparent Doors
+-- VERSION: V25.6 (19 MOTIONS | #9 BEAST-ONLY | #4,#5,#12 SURVIVOR SCRIPT DJ | TRANSPARENT DOORS)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -798,11 +798,6 @@ local success, err = pcall(function()
                 return math.abs(s.X - 3.0) <= 0.5 and math.abs(s.Y - 5.0) <= 0.5 and math.abs(s.Z - 4.0) <= 0.5
             end
 
-            local function MatchAnchorPart13(d)
-                local s = d.Size
-                return math.abs(s.X - 10.0) <= 0.8 and math.abs(s.Y - 58.0) <= 2.0 and math.abs(s.Z - 2.0) <= 0.5
-            end
-
             local function MatchAnchorPart14(d)
                 local s = d.Size
                 return math.abs(s.X - 66.0) <= 1.5 and math.abs(s.Y - 12.0) <= 1.0 and math.abs(s.Z - 1.0) <= 0.5
@@ -816,6 +811,12 @@ local success, err = pcall(function()
             local function MatchAnchorPart16(d)
                 local s = d.Size
                 return math.abs(s.X - 44.0) <= 1.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 3.0) <= 0.5
+            end
+
+            local function MatchAnchorFloor20(d)
+                if d.Name ~= "Floor" then return false end
+                local s = d.Size
+                return math.abs(s.X - 10.5) <= 0.6 and math.abs(s.Y - 1.0) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
             end
 
             local HOMESTEAD_MOTIONS = {
@@ -1282,6 +1283,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = false,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorBlock3,
             		frames = {
             			{0.000, Vector3.new(12.73, 12.20, 114.29), 99.5, Vector3.new(-0.0, 0.0, -0.0), "R", Vector3.new(-0.52, -0.85, 0.09)},
@@ -1327,7 +1329,9 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
+            		scriptDoubleJumpAsSurvivor = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-8.03, 11.70, 105.15), -174.0, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.06, -0.82, 0.58)},
@@ -1373,7 +1377,9 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
+            		scriptDoubleJumpAsSurvivor = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-47.91, 11.70, 105.19), 179.4, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
@@ -1430,6 +1436,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
@@ -1477,6 +1484,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-9.06, 11.70, 173.55), -1.0, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.80, -0.60)},
@@ -1522,6 +1530,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = true,
+            		survivorOnly = true,
             		matchPart = MatchAnchorWedge8,
             		frames = {
             			{0.000, Vector3.new(-22.62, 37.14, 104.11), -0.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.89, -0.46)},
@@ -1609,6 +1618,7 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = false,
+            		beastOnly = true,
             		allowXCancel = true,
             		matchPart = MatchAnchorFloor9,
             		frames = {
@@ -1673,6 +1683,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = false,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart10,
             		frames = {
             			{0.000, Vector3.new(12.55, 12.80, 105.60), 91.4, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.17, -0.98, 0.00)},
@@ -1721,7 +1732,9 @@ local success, err = pcall(function()
             		refStandPos = Vector3.new(-27.08, 38.59, 107.09),
             		standRadiusXZ = 1.85,
             		stopVelocityAtEnd = true,
-            		useRealDoubleJump = true,
+            		useRealDoubleJump = false,
+            		scriptDoubleJump = true,
+            		beastOnly = true,
             		allowXCancel = false,
             		syncCamera = true,
             		matchPart = MatchAnchorWedge8,
@@ -1783,7 +1796,9 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
+            		scriptDoubleJumpAsSurvivor = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart12,
             		frames = {
             			{0.000, Vector3.new(-35.63, 10.20, 102.77), -178.3, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.98, 0.20)},
@@ -1837,87 +1852,6 @@ local success, err = pcall(function()
             			{1.484, Vector3.new(-31.18, 24.87, 102.53), 105.6, Vector3.new(0.0, 4.5, 0.0), "R", Vector3.new(-0.17, -0.98, 0.05)},
             			{1.534, Vector3.new(-31.18, 25.01, 102.53), 134.8, Vector3.new(0.0, 0.5, 0.0), "R", Vector3.new(-0.14, -0.98, 0.14)},
             			{1.569, Vector3.new(-31.18, 25.01, 102.53), 144.4, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.11, -0.98, 0.15)},
-            		}
-            	},
-            	{
-            		num = 13,
-            		id = "Motion13",
-            		displayName = "الحركة الثالثة عشر",
-            		refAnchorPos = Vector3.new(-148.10, 33.20, 134.50),
-            		refStandPos = Vector3.new(-139.12, 38.20, 133.84),
-            		standRadiusXZ = 1.85,
-            		stopVelocityAtEnd = true,
-            		useRealDoubleJump = true,
-            		allowXCancel = true,
-            		matchPart = MatchAnchorPart13,
-            		frames = {
-            			{0.000, Vector3.new(-139.12, 41.20, 133.84), 10.6, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.017, Vector3.new(-139.12, 41.20, 133.84), 10.6, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.066, Vector3.new(-139.10, 41.20, 133.69), 7.1, Vector3.new(1.3, -0.0, -3.8), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.067, Vector3.new(-139.10, 41.20, 133.69), 7.1, Vector3.new(1.3, -0.0, -3.8), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.117, Vector3.new(-139.14, 41.20, 133.74), 11.9, Vector3.new(-0.4, 0.0, 2.9), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.167, Vector3.new(-139.16, 41.20, 133.91), 12.1, Vector3.new(-0.5, 0.0, 3.8), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.216, Vector3.new(-139.18, 41.20, 134.11), 12.1, Vector3.new(-0.5, 0.0, 3.9), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.267, Vector3.new(-139.18, 41.20, 134.32), 12.1, Vector3.new(-1.1, 0.0, 3.7), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.315, Vector3.new(-139.18, 41.20, 134.53), 12.2, Vector3.new(-1.2, 0.0, 3.7), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.367, Vector3.new(-139.18, 41.20, 134.73), 12.1, Vector3.new(-1.2, 0.0, 3.7), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.416, Vector3.new(-139.18, 41.20, 134.94), 12.1, Vector3.new(-0.5, 0.0, 4.0), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.417, Vector3.new(-139.18, 41.20, 134.94), 12.1, Vector3.new(-0.5, 0.0, 4.0), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.466, Vector3.new(-139.15, 41.20, 134.87), 8.3, Vector3.new(1.2, -0.0, -3.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.519, Vector3.new(-139.10, 41.20, 134.65), 6.7, Vector3.new(1.5, 0.0, -4.1), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.566, Vector3.new(-139.10, 41.20, 134.44), 6.8, Vector3.new(1.5, 0.0, -4.2), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.617, Vector3.new(-139.10, 41.20, 134.23), 6.9, Vector3.new(1.5, 0.0, -4.2), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.667, Vector3.new(-139.10, 41.20, 134.02), 7.0, Vector3.new(1.5, 0.0, -4.2), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.718, Vector3.new(-139.10, 41.20, 133.80), 7.1, Vector3.new(1.6, 0.0, -4.2), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.767, Vector3.new(-139.10, 41.20, 133.59), 7.2, Vector3.new(1.6, 0.0, -4.3), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.816, Vector3.new(-139.12, 41.20, 133.43), 9.0, Vector3.new(0.1, 0.0, -2.3), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.866, Vector3.new(-139.11, 41.20, 133.31), 8.9, Vector3.new(0.5, 0.0, -2.7), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.916, Vector3.new(-139.10, 41.20, 133.15), 8.0, Vector3.new(1.2, 0.0, -3.8), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{0.950, Vector3.new(-138.71, 41.20, 133.03), 11.3, Vector3.new(16.5, 0.0, -3.4), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.002, Vector3.new(-138.19, 41.20, 133.02), 10.8, Vector3.new(8.0, 0.0, -1.3), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.050, Vector3.new(-137.76, 41.20, 133.00), 6.3, Vector3.new(9.6, 0.0, 1.0), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.099, Vector3.new(-137.28, 41.20, 133.00), 4.6, Vector3.new(12.5, 0.0, 6.2), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.149, Vector3.new(-136.66, 41.17, 132.94), 7.4, Vector3.new(11.9, -3.2, 3.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.201, Vector3.new(-136.06, 40.78, 132.91), 8.0, Vector3.new(12.0, -11.4, 2.9), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.249, Vector3.new(-135.45, 40.00, 132.92), 5.0, Vector3.new(12.9, -19.7, 5.1), "F", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.284, Vector3.new(-134.99, 40.02, 132.96), 3.3, Vector3.new(13.9, 32.1, 7.3), "L", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.317, Vector3.new(-134.53, 40.79, 132.95), 3.3, Vector3.new(13.8, 14.5, 7.3), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.366, Vector3.new(-133.85, 41.11, 132.98), 3.1, Vector3.new(13.4, 2.8, 7.4), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.416, Vector3.new(-133.19, 41.18, 132.99), 3.1, Vector3.new(13.4, 0.6, 7.4), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.468, Vector3.new(-132.52, 41.20, 132.99), 3.1, Vector3.new(13.4, 0.2, 7.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.515, Vector3.new(-131.85, 41.20, 133.01), 3.2, Vector3.new(13.4, 0.0, 7.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.551, Vector3.new(-131.40, 41.20, 133.01), 3.2, Vector3.new(13.4, 0.0, 7.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.599, Vector3.new(-130.73, 41.20, 133.02), 3.2, Vector3.new(13.4, 0.0, 7.5), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.649, Vector3.new(-130.12, 41.20, 132.99), 5.0, Vector3.new(13.4, 0.0, 7.4), "R", Vector3.new(-0.03, -0.98, -0.17)},
-            			{1.684, Vector3.new(-129.62, 41.20, 133.03), 2.1, Vector3.new(13.4, 0.0, 7.5), "R", Vector3.new(-0.04, -0.98, -0.17)},
-            			{1.735, Vector3.new(-128.92, 41.20, 132.72), 21.8, Vector3.new(14.7, 0.0, 5.0), "R", Vector3.new(-0.10, -0.98, -0.18)},
-            			{1.770, Vector3.new(-128.42, 41.17, 132.41), 56.9, Vector3.new(14.7, -3.2, 0.2), "R", Vector3.new(-0.30, -0.94, -0.17)},
-            			{1.788, Vector3.new(-128.18, 41.78, 132.42), 85.7, Vector3.new(14.7, 35.7, 0.2), "J", Vector3.new(-0.47, -0.88, -0.02)},
-            			{1.803, Vector3.new(-127.94, 42.34, 132.37), 104.4, Vector3.new(14.3, 32.4, -2.2), "F", Vector3.new(-0.54, -0.82, 0.20)},
-            			{1.803, Vector3.new(-127.94, 42.34, 132.37), 104.4, Vector3.new(14.3, 32.4, -2.2), "F", Vector3.new(-0.54, -0.82, 0.20)},
-            			{1.834, Vector3.new(-127.44, 43.30, 132.22), 156.6, Vector3.new(14.5, 25.9, -6.6), "F", Vector3.new(-0.38, -0.66, 0.65)},
-            			{1.883, Vector3.new(-126.68, 44.33, 131.89), -176.6, Vector3.new(14.0, 16.1, -9.1), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{1.884, Vector3.new(-126.68, 44.33, 131.89), -176.6, Vector3.new(14.0, 16.1, -9.1), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{1.933, Vector3.new(-126.03, 44.87, 131.35), -176.6, Vector3.new(12.9, 6.3, -11.1), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{1.983, Vector3.new(-125.68, 44.70, 130.80), -177.2, Vector3.new(6.3, -10.1, -10.9), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{2.000, Vector3.new(-125.55, 44.50, 130.62), -176.7, Vector3.new(8.7, -13.3, -10.9), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{2.018, Vector3.new(-125.39, 44.24, 130.46), -176.6, Vector3.new(10.0, -16.6, -9.0), "F", Vector3.new(-0.06, -0.55, 0.83)},
-            			{2.067, Vector3.new(-125.20, 45.78, 130.47), -170.5, Vector3.new(7.1, 26.2, 0.4), "F", Vector3.new(0.03, -0.53, 0.85)},
-            			{2.116, Vector3.new(-124.65, 46.82, 130.45), -161.4, Vector3.new(14.0, 16.4, -1.5), "F", Vector3.new(0.17, -0.49, 0.86)},
-            			{2.166, Vector3.new(-123.84, 47.37, 130.31), -163.9, Vector3.new(16.7, 6.6, -2.9), "F", Vector3.new(0.13, -0.48, 0.87)},
-            			{2.167, Vector3.new(-123.84, 47.37, 130.31), -163.9, Vector3.new(16.7, 6.6, -2.9), "F", Vector3.new(0.13, -0.48, 0.87)},
-            			{2.201, Vector3.new(-123.31, 47.47, 130.30), -170.4, Vector3.new(15.6, 0.0, 1.7), "F", Vector3.new(0.05, -0.49, 0.87)},
-            			{2.249, Vector3.new(-122.59, 47.20, 130.57), -178.9, Vector3.new(13.2, -9.8, 8.4), "F", Vector3.new(-0.08, -0.51, 0.86)},
-            			{2.300, Vector3.new(-122.02, 46.45, 131.16), 176.6, Vector3.new(10.1, -19.6, 13.6), "F", Vector3.new(-0.14, -0.52, 0.84)},
-            			{2.317, Vector3.new(-121.87, 46.72, 131.36), 170.8, Vector3.new(8.6, 23.3, 12.0), "L", Vector3.new(-0.16, -0.52, 0.84)},
-            			{2.350, Vector3.new(-121.60, 47.18, 131.77), 164.5, Vector3.new(8.0, 6.0, 12.7), "R", Vector3.new(-0.23, -0.53, 0.82)},
-            			{2.400, Vector3.new(-121.27, 47.05, 132.48), 151.9, Vector3.new(5.8, -7.7, 14.9), "R", Vector3.new(-0.39, -0.55, 0.74)},
-            			{2.449, Vector3.new(-121.09, 46.44, 133.30), 136.3, Vector3.new(2.0, -10.2, 16.9), "R", Vector3.new(-0.56, -0.58, 0.59)},
-            			{2.484, Vector3.new(-121.07, 46.43, 133.54), 126.8, Vector3.new(-0.2, 1.2, 3.5), "R", Vector3.new(-0.64, -0.59, 0.48)},
-            			{2.534, Vector3.new(-121.19, 46.53, 133.63), 113.0, Vector3.new(-2.6, 4.4, 1.4), "R", Vector3.new(-0.73, -0.61, 0.31)},
-            			{2.569, Vector3.new(-121.28, 46.65, 133.66), 102.9, Vector3.new(-2.8, 2.9, 0.9), "R", Vector3.new(-0.76, -0.63, 0.17)},
-            			{2.616, Vector3.new(-121.29, 46.74, 133.67), 98.7, Vector3.new(-0.0, 0.8, 0.0), "R", Vector3.new(-0.76, -0.63, 0.12)},
-            			{2.665, Vector3.new(-121.29, 46.75, 133.67), 98.7, Vector3.new(-0.0, 0.1, 0.0), "R", Vector3.new(-0.76, -0.63, 0.12)},
             		}
             	},
             	{
@@ -2473,6 +2407,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = false,
             		allowXCancel = true,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorBlock3,
             		frames = {
             			{0.000, Vector3.new(12.43, 12.00, 111.69), 92.6, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(-0.31, -0.95, 0.01)},
@@ -2519,6 +2454,175 @@ local success, err = pcall(function()
             			{1.495, Vector3.new(13.12, 25.69, 121.80), 124.3, Vector3.new(-0.0, 1.2, 0.0), "R", Vector3.new(-0.82, -0.13, 0.56)},
             			{1.544, Vector3.new(13.12, 25.72, 121.80), 124.2, Vector3.new(-0.0, 0.2, 0.0), "R", Vector3.new(-0.82, -0.13, 0.56)},
             			{1.596, Vector3.new(13.12, 25.72, 121.80), 124.2, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.82, -0.13, 0.56)},
+            		}
+            	},
+            	{
+            		num = 18,
+            		id = "Motion18",
+            		displayName = "الحركة الثامنة عشر",
+            		refAnchorPos = Vector3.new(-58.14, 7.70, 127.01),
+            		refStandPos = Vector3.new(-83.63, 4.20, 133.42),
+            		standRadiusXZ = 1.75,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		scriptDoubleJump = true,
+            		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
+            		matchPart = MatchHomesteadCouch,
+            		frames = {
+            			{0.000, Vector3.new(-83.63, 7.40, 133.42), -90.5, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.48, -0.88, 0.00)},
+            			{0.018, Vector3.new(-83.63, 7.40, 133.42), -90.0, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.034, Vector3.new(-83.63, 8.02, 133.42), -89.8, Vector3.new(-0.0, 35.7, 0.0), "J", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.048, Vector3.new(-83.63, 8.58, 133.42), -89.7, Vector3.new(-0.0, 32.4, 0.0), "F", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.098, Vector3.new(-83.63, 9.93, 133.42), -89.7, Vector3.new(-0.0, 22.6, 0.0), "F", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.116, Vector3.new(-83.63, 10.28, 133.42), -89.7, Vector3.new(-0.0, 19.4, 0.0), "F", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.165, Vector3.new(-83.60, 11.01, 133.45), -89.8, Vector3.new(-0.1, 8.4, -0.5), "F", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.201, Vector3.new(-83.60, 11.16, 133.41), -89.9, Vector3.new(-0.3, 2.7, -2.8), "F", Vector3.new(0.48, -0.88, -0.00)},
+            			{0.232, Vector3.new(-83.85, 11.48, 133.48), -105.8, Vector3.new(-0.3, 21.8, 0.2), "L", Vector3.new(0.50, -0.85, 0.15)},
+            			{0.265, Vector3.new(-84.20, 12.00, 133.48), -157.0, Vector3.new(-0.0, 11.9, -0.0), "R", Vector3.new(0.16, -0.91, 0.37)},
+            			{0.281, Vector3.new(-84.23, 12.61, 133.48), -153.1, Vector3.new(-0.0, 35.7, -0.0), "J", Vector3.new(0.17, -0.93, 0.33)},
+            			{0.298, Vector3.new(-84.23, 13.18, 133.48), -135.7, Vector3.new(-0.0, 32.4, -0.0), "F", Vector3.new(0.29, -0.91, 0.30)},
+            			{0.315, Vector3.new(-84.23, 13.68, 133.48), -116.7, Vector3.new(-0.0, 29.2, -0.0), "F", Vector3.new(0.40, -0.89, 0.20)},
+            			{0.365, Vector3.new(-84.41, 14.88, 133.42), -83.2, Vector3.new(-6.8, 19.4, -1.5), "F", Vector3.new(0.47, -0.88, 0.01)},
+            			{0.415, Vector3.new(-84.62, 15.58, 133.40), -92.2, Vector3.new(-3.4, 9.5, 0.0), "F", Vector3.new(0.47, -0.88, -0.01)},
+            			{0.415, Vector3.new(-84.62, 15.58, 133.40), -92.2, Vector3.new(-3.4, 9.5, 0.0), "F", Vector3.new(0.47, -0.88, -0.01)},
+            			{0.433, Vector3.new(-84.67, 15.70, 133.40), -96.4, Vector3.new(-3.4, 6.3, 0.0), "F", Vector3.new(0.47, -0.88, -0.01)},
+            			{0.482, Vector3.new(-84.71, 15.75, 133.40), -88.7, Vector3.new(-0.0, -3.5, 0.0), "F", Vector3.new(0.47, -0.88, -0.01)},
+            			{0.483, Vector3.new(-84.71, 15.75, 133.40), -88.7, Vector3.new(-0.0, -3.5, 0.0), "F", Vector3.new(0.47, -0.88, -0.01)},
+            			{0.519, Vector3.new(-84.71, 16.95, 133.40), -88.0, Vector3.new(0.0, 28.6, 0.0), "F", Vector3.new(0.47, -0.88, -0.02)},
+            			{0.566, Vector3.new(-84.59, 18.11, 133.39), -87.6, Vector3.new(0.5, 18.6, -3.0), "F", Vector3.new(0.47, -0.88, -0.02)},
+            			{0.582, Vector3.new(-84.59, 18.19, 133.36), -87.3, Vector3.new(0.1, 2.7, -0.6), "C", Vector3.new(0.47, -0.88, -0.03)},
+            			{0.583, Vector3.new(-84.59, 18.19, 133.36), -87.3, Vector3.new(0.1, 2.7, -0.6), "C", Vector3.new(0.47, -0.88, -0.03)},
+            			{0.631, Vector3.new(-84.59, 18.30, 133.36), -86.3, Vector3.new(0.0, 2.4, -0.0), "C", Vector3.new(0.47, -0.88, -0.03)},
+            			{0.681, Vector3.new(-84.59, 18.42, 133.36), -86.0, Vector3.new(0.0, 2.4, -0.0), "C", Vector3.new(0.46, -0.88, -0.03)},
+            			{0.731, Vector3.new(-84.59, 18.54, 133.36), -86.1, Vector3.new(0.0, 2.4, -0.0), "C", Vector3.new(0.46, -0.89, -0.03)},
+            			{0.782, Vector3.new(-84.67, 18.66, 133.36), -121.9, Vector3.new(-0.1, 2.4, 0.0), "C", Vector3.new(0.41, -0.87, 0.26)},
+            			{0.799, Vector3.new(-84.75, 18.90, 133.38), -153.1, Vector3.new(1.2, 0.2, 0.9), "R", Vector3.new(0.21, -0.89, 0.40)},
+            			{0.849, Vector3.new(-84.66, 20.30, 133.51), -111.6, Vector3.new(2.5, 15.7, 2.1), "R", Vector3.new(0.48, -0.85, 0.20)},
+            			{0.898, Vector3.new(-84.50, 20.82, 133.56), -97.3, Vector3.new(3.4, 5.9, 0.6), "R", Vector3.new(0.65, -0.75, 0.08)},
+            			{0.947, Vector3.new(-84.34, 20.94, 133.58), -96.1, Vector3.new(3.2, 0.0, 0.3), "R", Vector3.new(0.77, -0.64, 0.08)},
+            			{0.999, Vector3.new(-84.18, 20.96, 133.60), -97.7, Vector3.new(3.2, 3.0, 0.4), "R", Vector3.new(0.84, -0.52, 0.11)},
+            			{1.047, Vector3.new(-84.02, 21.03, 133.62), -95.6, Vector3.new(3.2, 0.3, 0.4), "R", Vector3.new(0.90, -0.44, 0.09)},
+            			{1.098, Vector3.new(-83.86, 21.08, 133.63), -95.8, Vector3.new(3.2, 1.1, 0.3), "R", Vector3.new(0.91, -0.41, 0.09)},
+            			{1.150, Vector3.new(-83.70, 21.13, 133.65), -95.8, Vector3.new(3.2, 1.1, 0.3), "R", Vector3.new(0.91, -0.41, 0.09)},
+            			{1.198, Vector3.new(-83.01, 21.25, 133.72), -95.8, Vector3.new(16.1, -2.3, 1.6), "R", Vector3.new(0.91, -0.41, 0.09)},
+            			{1.215, Vector3.new(-82.74, 21.32, 133.75), -95.8, Vector3.new(16.1, 5.2, 1.6), "R", Vector3.new(0.91, -0.41, 0.09)},
+            			{1.265, Vector3.new(-82.56, 21.38, 133.76), -95.8, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(0.91, -0.41, 0.09)},
+            			{1.314, Vector3.new(-82.56, 21.38, 133.76), -95.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.91, -0.41, 0.09)},
+            		}
+            	},
+            	{
+            		num = 19,
+            		id = "Motion19",
+            		displayName = "الحركة التاسعة عشر",
+            		refAnchorPos = Vector3.new(-51.60, 4.70, 139.50),
+            		refStandPos = Vector3.new(-43.00, 5.20, 122.21),
+            		standRadiusXZ = 1.35,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		scriptDoubleJump = true,
+            		survivorOnly = true,
+            		allowXCancel = true,
+            		matchPart = MatchAnchorFloor5,
+            		frames = {
+            			{0.000, Vector3.new(-43.00, 8.40, 122.21), -90.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.51, 0.86, 0.01)},
+            			{0.001, Vector3.new(-43.00, 8.40, 122.21), -90.8, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.51, 0.86, 0.01)},
+            			{0.051, Vector3.new(-42.31, 8.34, 122.23), -92.1, Vector3.new(16.0, -4.5, 0.5), "R", Vector3.new(0.48, 0.88, 0.02)},
+            			{0.100, Vector3.new(-41.58, 8.17, 122.26), -93.1, Vector3.new(16.0, 0.7, 0.8), "R", Vector3.new(0.44, 0.90, 0.02)},
+            			{0.150, Vector3.new(-40.78, 8.22, 122.31), -93.6, Vector3.new(16.0, 2.3, 1.0), "R", Vector3.new(0.39, 0.92, 0.02)},
+            			{0.200, Vector3.new(-39.98, 8.40, 122.36), -93.5, Vector3.new(16.0, 3.5, 1.0), "R", Vector3.new(0.35, 0.94, 0.02)},
+            			{0.250, Vector3.new(-39.18, 8.59, 122.40), -92.5, Vector3.new(16.0, 3.7, 0.8), "R", Vector3.new(0.29, 0.96, 0.01)},
+            			{0.300, Vector3.new(-38.38, 8.58, 122.43), -91.4, Vector3.new(16.0, -4.8, 0.5), "R", Vector3.new(0.24, 0.97, 0.01)},
+            			{0.350, Vector3.new(-37.58, 8.29, 122.45), -90.9, Vector3.new(16.0, -5.2, 0.3), "R", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.401, Vector3.new(-36.78, 8.17, 122.46), -90.8, Vector3.new(16.0, -2.9, 0.2), "R", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.451, Vector3.new(-36.57, 8.24, 122.48), -89.8, Vector3.new(0.0, 0.8, 0.1), "R", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.452, Vector3.new(-36.57, 8.24, 122.48), -89.8, Vector3.new(0.0, 0.8, 0.1), "R", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.468, Vector3.new(-36.58, 8.25, 122.48), -90.8, Vector3.new(-0.0, 0.9, 0.0), "R", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.487, Vector3.new(-36.65, 8.87, 122.48), -90.4, Vector3.new(-0.0, 35.7, 0.0), "J", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.499, Vector3.new(-36.65, 9.43, 122.48), -90.8, Vector3.new(-0.0, 32.4, 0.0), "F", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.550, Vector3.new(-36.65, 10.79, 122.48), -90.8, Vector3.new(-0.0, 22.6, 0.0), "F", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.599, Vector3.new(-36.65, 11.65, 122.48), -90.8, Vector3.new(-0.0, 12.8, 0.0), "F", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.650, Vector3.new(-36.65, 12.03, 122.48), -90.8, Vector3.new(-0.0, 3.0, 0.0), "F", Vector3.new(0.21, 0.98, 0.00)},
+            			{0.670, Vector3.new(-36.65, 12.04, 122.48), -91.7, Vector3.new(-0.0, -0.3, 0.0), "F", Vector3.new(0.21, 0.98, 0.01)},
+            			{0.686, Vector3.new(-36.84, 11.94, 122.48), -102.7, Vector3.new(-10.2, -7.7, -0.3), "L", Vector3.new(0.21, 0.98, 0.05)},
+            			{0.718, Vector3.new(-37.45, 11.56, 122.38), -132.6, Vector3.new(-13.1, -14.3, -2.9), "R", Vector3.new(0.29, 0.92, 0.26)},
+            			{0.734, Vector3.new(-37.66, 12.18, 122.33), -124.1, Vector3.new(-13.1, 35.7, -2.9), "J", Vector3.new(0.35, 0.90, 0.24)},
+            			{0.752, Vector3.new(-37.88, 12.74, 122.26), -101.8, Vector3.new(-13.2, 32.4, -5.3), "F", Vector3.new(0.42, 0.90, 0.13)},
+            			{0.785, Vector3.new(-38.38, 13.70, 122.12), -83.2, Vector3.new(-15.7, 25.9, -2.4), "F", Vector3.new(0.49, 0.87, 0.01)},
+            			{0.833, Vector3.new(-39.18, 14.72, 122.13), -89.9, Vector3.new(-16.0, 16.1, 0.8), "F", Vector3.new(0.50, 0.87, -0.03)},
+            			{0.885, Vector3.new(-39.98, 15.26, 122.17), -95.3, Vector3.new(-16.0, 6.3, 0.7), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{0.886, Vector3.new(-39.98, 15.26, 122.17), -95.3, Vector3.new(-16.0, 6.3, 0.7), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{0.886, Vector3.new(-39.98, 15.26, 122.17), -95.3, Vector3.new(-16.0, 6.3, 0.7), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{0.934, Vector3.new(-39.98, 16.80, 122.17), -87.7, Vector3.new(0.0, 26.2, 0.0), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{0.935, Vector3.new(-39.98, 16.80, 122.17), -87.7, Vector3.new(0.0, 26.2, 0.0), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{0.970, Vector3.new(-39.89, 17.55, 122.16), -87.6, Vector3.new(4.8, 19.7, -0.2), "F", Vector3.new(0.50, 0.87, -0.02)},
+            			{1.001, Vector3.new(-39.69, 18.04, 122.15), -87.6, Vector3.new(4.8, 11.3, -0.2), "C", Vector3.new(0.50, 0.87, -0.02)},
+            			{1.050, Vector3.new(-39.62, 18.60, 122.15), -87.7, Vector3.new(0.0, 11.2, -0.0), "C", Vector3.new(0.50, 0.87, -0.02)},
+            			{1.100, Vector3.new(-39.62, 19.16, 122.15), -88.2, Vector3.new(0.0, 11.2, -0.0), "C", Vector3.new(0.50, 0.86, -0.02)},
+            			{1.150, Vector3.new(-39.60, 19.69, 122.15), -103.5, Vector3.new(2.4, 7.9, 0.2), "R", Vector3.new(0.57, 0.81, 0.13)},
+            			{1.199, Vector3.new(-39.04, 20.88, 122.48), -168.4, Vector3.new(10.2, 12.6, 12.3), "R", Vector3.new(0.20, 0.45, 0.87)},
+            			{1.235, Vector3.new(-38.96, 21.10, 122.99), 156.7, Vector3.new(-1.8, 3.8, 15.9), "R", Vector3.new(-0.37, 0.16, 0.91)},
+            			{1.284, Vector3.new(-39.39, 21.19, 123.73), 140.9, Vector3.new(-9.8, 0.5, 12.6), "R", Vector3.new(-0.63, 0.06, 0.77)},
+            			{1.333, Vector3.new(-39.82, 21.20, 124.32), 147.5, Vector3.new(-8.6, 0.1, 13.5), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            			{1.383, Vector3.new(-40.25, 21.20, 124.99), 147.5, Vector3.new(-8.6, 0.0, 13.5), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            			{1.432, Vector3.new(-40.68, 21.20, 125.67), 147.5, Vector3.new(-8.6, 0.0, 13.5), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            			{1.450, Vector3.new(-40.83, 21.20, 125.89), 147.5, Vector3.new(-8.6, 0.0, 13.5), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            			{1.500, Vector3.new(-40.92, 21.20, 126.05), 147.5, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            			{1.550, Vector3.new(-40.92, 21.20, 126.05), 147.5, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.54, 0.08, 0.84)},
+            		}
+            	},
+            	{
+            		num = 20,
+            		id = "Motion20",
+            		displayName = "الحركة العشرون",
+            		refAnchorPos = Vector3.new(-42.90, 5.20, 119.67),
+            		refStandPos = Vector3.new(-42.40, 5.70, 120.66),
+            		standRadiusXZ = 1.35,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		scriptDoubleJump = true,
+            		survivorOnly = true,
+            		allowXCancel = true,
+            		matchPart = MatchAnchorFloor20,
+            		frames = {
+            			{0.000, Vector3.new(-42.40, 8.50, 120.66), -85.6, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.50, 0.86, -0.04)},
+            			{0.002, Vector3.new(-42.40, 8.50, 120.66), -85.6, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.50, 0.86, -0.04)},
+            			{0.046, Vector3.new(-41.78, 8.38, 120.61), -85.7, Vector3.new(16.0, -3.2, -1.2), "R", Vector3.new(0.47, 0.88, -0.04)},
+            			{0.096, Vector3.new(-40.98, 8.35, 120.56), -86.0, Vector3.new(16.0, 1.9, -1.1), "R", Vector3.new(0.45, 0.89, -0.03)},
+            			{0.147, Vector3.new(-40.18, 8.48, 120.50), -86.3, Vector3.new(16.0, 3.9, -1.1), "R", Vector3.new(0.44, 0.90, -0.03)},
+            			{0.196, Vector3.new(-39.39, 8.62, 120.45), -86.5, Vector3.new(16.0, 0.3, -1.0), "R", Vector3.new(0.43, 0.90, -0.03)},
+            			{0.247, Vector3.new(-38.59, 8.38, 120.40), -86.7, Vector3.new(16.0, -6.4, -0.9), "R", Vector3.new(0.42, 0.91, -0.02)},
+            			{0.297, Vector3.new(-37.79, 8.25, 120.36), -86.9, Vector3.new(16.0, -6.3, -0.9), "R", Vector3.new(0.41, 0.91, -0.02)},
+            			{0.346, Vector3.new(-36.99, 8.18, 120.31), -86.7, Vector3.new(16.0, 0.7, -0.9), "R", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.364, Vector3.new(-36.72, 8.19, 120.30), -86.7, Vector3.new(16.0, 0.4, -0.9), "R", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.413, Vector3.new(-36.59, 8.26, 120.29), -86.6, Vector3.new(-0.0, 0.9, -0.0), "R", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.414, Vector3.new(-36.59, 8.26, 120.29), -86.6, Vector3.new(-0.0, 0.9, -0.0), "R", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.432, Vector3.new(-36.64, 8.87, 120.29), -87.0, Vector3.new(-0.0, 35.7, -0.0), "J", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.447, Vector3.new(-36.64, 9.43, 120.29), -86.7, Vector3.new(-0.0, 32.4, -0.0), "F", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.496, Vector3.new(-36.66, 10.79, 120.29), -86.7, Vector3.new(-0.0, 22.6, 0.0), "F", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.547, Vector3.new(-36.66, 11.70, 120.29), -86.7, Vector3.new(-0.0, 12.0, -0.0), "F", Vector3.new(0.40, 0.91, -0.02)},
+            			{0.600, Vector3.new(-36.66, 12.03, 120.29), -87.0, Vector3.new(-0.0, 3.0, -0.0), "F", Vector3.new(0.40, 0.92, -0.02)},
+            			{0.615, Vector3.new(-36.66, 12.05, 120.29), -93.2, Vector3.new(-0.0, -0.3, -0.0), "F", Vector3.new(0.38, 0.92, 0.02)},
+            			{0.636, Vector3.new(-37.00, 11.91, 120.28), -110.5, Vector3.new(-12.7, -8.6, -0.7), "L", Vector3.new(0.36, 0.92, 0.13)},
+            			{0.664, Vector3.new(-37.50, 11.56, 120.26), -135.4, Vector3.new(-13.3, -14.3, -0.7), "R", Vector3.new(0.38, 0.85, 0.38)},
+            			{0.680, Vector3.new(-37.72, 12.18, 120.25), -121.0, Vector3.new(-13.3, 35.7, -0.7), "J", Vector3.new(0.47, 0.84, 0.28)},
+            			{0.698, Vector3.new(-38.00, 12.87, 120.20), -100.5, Vector3.new(-13.5, 31.6, -3.7), "F", Vector3.new(0.53, 0.83, 0.17)},
+            			{0.732, Vector3.new(-38.50, 13.80, 120.08), -83.6, Vector3.new(-15.8, 25.1, -2.2), "F", Vector3.new(0.57, 0.82, 0.03)},
+            			{0.780, Vector3.new(-39.24, 14.73, 120.05), -83.5, Vector3.new(-16.0, 16.1, -0.3), "F", Vector3.new(0.58, 0.82, 0.01)},
+            			{0.797, Vector3.new(-39.50, 14.96, 120.04), -94.1, Vector3.new(-16.0, 12.8, -0.3), "F", Vector3.new(0.58, 0.82, 0.01)},
+            			{0.831, Vector3.new(-39.95, 15.27, 120.03), -91.4, Vector3.new(-11.2, 6.3, -0.2), "F", Vector3.new(0.58, 0.82, 0.01)},
+            			{0.866, Vector3.new(-39.95, 16.34, 120.03), -91.2, Vector3.new(0.0, 29.5, 0.0), "F", Vector3.new(0.58, 0.82, 0.01)},
+            			{0.881, Vector3.new(-39.95, 16.80, 120.03), -91.2, Vector3.new(0.0, 26.2, 0.0), "F", Vector3.new(0.58, 0.82, 0.01)},
+            			{0.929, Vector3.new(-39.75, 17.84, 120.04), -90.4, Vector3.new(7.1, 16.4, 0.1), "F", Vector3.new(0.58, 0.82, 0.00)},
+            			{0.930, Vector3.new(-39.75, 17.84, 120.04), -90.4, Vector3.new(7.1, 16.4, 0.1), "F", Vector3.new(0.58, 0.82, 0.00)},
+            			{0.981, Vector3.new(-39.20, 18.40, 120.04), -88.8, Vector3.new(14.3, 6.6, -0.1), "F", Vector3.new(0.58, 0.81, -0.01)},
+            			{1.031, Vector3.new(-38.49, 18.67, 120.02), -88.8, Vector3.new(1.0, 9.4, -0.1), "C", Vector3.new(0.58, 0.81, -0.01)},
+            			{1.081, Vector3.new(-38.49, 19.18, 120.02), -89.2, Vector3.new(0.0, 11.2, -0.0), "C", Vector3.new(0.59, 0.81, -0.01)},
+            			{1.131, Vector3.new(-38.39, 20.10, 120.03), -91.3, Vector3.new(10.2, 34.8, 0.0), "R", Vector3.new(0.61, 0.79, 0.01)},
+            			{1.180, Vector3.new(-37.61, 21.01, 120.10), -114.4, Vector3.new(15.7, 7.5, 3.1), "R", Vector3.new(0.68, 0.67, 0.30)},
+            			{1.214, Vector3.new(-37.16, 21.14, 120.36), -159.0, Vector3.new(11.7, 2.2, 10.9), "R", Vector3.new(0.36, 0.36, 0.86)},
+            			{1.264, Vector3.new(-37.03, 21.19, 120.49), 155.1, Vector3.new(0.0, 0.4, 0.0), "R", Vector3.new(-0.41, 0.01, 0.91)},
+            			{1.313, Vector3.new(-37.03, 21.20, 120.49), 142.9, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(-0.60, -0.03, 0.80)},
             		}
             	}
             }
@@ -2728,12 +2832,102 @@ local success, err = pcall(function()
                 return false
             end
 
-            local function IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth)
+            local function IsLocalPlayerBeast()
+                local char = Player.Character
+                local stats = Player:FindFirstChild("TempPlayerStatsModule") or (char and char:FindFirstChild("TempPlayerStatsModule"))
+                if stats then
+                    local isBeastVal = stats:FindFirstChild("IsBeast")
+                    if isBeastVal and isBeastVal:IsA("BoolValue") then
+                        return isBeastVal.Value == true
+                    end
+                end
+                if Player:GetAttribute("IsBeast") == true then return true end
+                if char then
+                    if char:GetAttribute("IsBeast") == true then return true end
+                    if char:FindFirstChild("BeastPowers") or char:FindFirstChild("Hammer") then
+                        return true
+                    end
+                end
+                local bp = Player:FindFirstChild("Backpack")
+                if bp and (bp:FindFirstChild("Hammer") or bp:FindFirstChild("BeastPowers")) then
+                    return true
+                end
+                return false
+            end
+
+            local activeScriptDJTracks = {}
+
+            local function StopScriptDJTracks(fadeTime)
+                local fade = fadeTime or 0.12
+                for i = #activeScriptDJTracks, 1, -1 do
+                    local tr = activeScriptDJTracks[i]
+                    activeScriptDJTracks[i] = nil
+                    if tr then
+                        pcall(function()
+                            if tr.IsPlaying then tr:Stop(fade) end
+                        end)
+                    end
+                end
+            end
+
+            local function TriggerScriptDoubleJump(char, hrp, hum, targetVel)
+                if not char or not hrp or not hum then return end
+                -- دبل جامب من صنع السكربت: نفس أنيميشن وفيزياء اللعبة بدون لمس Space أو JumpRequest (لا يستهلك دبل جامب اللعبة)
+                hrp.AssemblyLinearVelocity = targetVel
+                if hum:GetState() ~= Enum.HumanoidStateType.Freefall then
+                    pcall(function()
+                        hum:ChangeState(Enum.HumanoidStateType.Freefall)
+                    end)
+                end
+
+                local animator = hum:FindFirstChildOfClass("Animator")
+                if not animator then return end
+
+                local jumpAnimId = nil
+                local animateScript = char:FindFirstChild("Animate")
+                if animateScript then
+                    local jumpFolder = animateScript:FindFirstChild("jump")
+                    if jumpFolder then
+                        local jObj = jumpFolder:FindFirstChild("JumpAnim") or jumpFolder:FindFirstChildOfClass("Animation")
+                        if jObj and jObj.AnimationId ~= "" then
+                            jumpAnimId = jObj.AnimationId
+                        end
+                    end
+                end
+                if not jumpAnimId then
+                    local isR6 = (hum.RigType == Enum.HumanoidRigType.R6)
+                    jumpAnimId = isR6 and "rbxassetid://125750702" or "rbxassetid://507765000"
+                end
+
+                StopScriptDJTracks(0.05)
+
+                local ok, tr = pcall(function()
+                    local anim = Instance.new("Animation")
+                    anim.Name = "GhostScriptDoubleJumpAnim"
+                    anim.AnimationId = jumpAnimId
+                    local loaded = animator:LoadAnimation(anim)
+                    loaded.Priority = Enum.AnimationPriority.Movement
+                    loaded.Looped = false
+                    loaded:Play(0.10, 1, 1)
+                    return loaded
+                end)
+
+                if ok and tr then
+                    table.insert(activeScriptDJTracks, tr)
+                    task.delay(0.29, function()
+                        if tr and tr.IsPlaying then
+                            pcall(function() tr:Stop(0.30) end)
+                        end
+                    end)
+                end
+            end
+
+            local function IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, isBeastPlayer)
                 if not char or not char.Parent or not hrp or not hrp.Parent or not hum or not hum.Parent then return true end
                 if hrp.Anchored then return true end
                 if hum.Health <= 0 or (startHealth and hum.Health < startHealth - 0.5) then return true end
                 if hum.PlatformStand or hum.Sit then return true end
-                if startWalkSpeed and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then return true end
+                if not isBeastPlayer and startWalkSpeed and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then return true end
 
                 local st = hum:GetState()
                 if st == Enum.HumanoidStateType.Ragdoll
@@ -2795,6 +2989,7 @@ local success, err = pcall(function()
 
             local function CancelMotionReplay(interruptedByGame, reasonMsg, reasonColor)
                 StopMotionCameraSync()
+                StopScriptDJTracks(0.08)
                 ClearReplayInterruptConns()
                 ReleaseVirtualSpace()
                 UnbindWallhopMoveKeyBlock()
@@ -2877,24 +3072,29 @@ local success, err = pcall(function()
                                 end
                             else
                                 local px, py, pz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
+                                local playerIsBeast = IsLocalPlayerBeast()
                                 local newStandSpot = nil
                                 local bestStandDistSq = math.huge
 
                                 for _, spot in ipairs(activeMotionSpots) do
-                                    local sp = spot.standPos
-                                    local dx = px - sp.X
-                                    local dz = pz - sp.Z
-                                    local distSq = dx * dx + dz * dz
-                                    local dy = py - sp.Y
+                                    if (spot.motion.beastOnly and not playerIsBeast) or (spot.motion.survivorOnly and playerIsBeast) then
+                                        SetSpotRendered(spot, false)
+                                    else
+                                        local sp = spot.standPos
+                                        local dx = px - sp.X
+                                        local dz = pz - sp.Z
+                                        local distSq = dx * dx + dz * dz
+                                        local dy = py - sp.Y
 
-                                    local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
-                                    local shouldShow = inShowRange and (not hideMotionCircles)
-                                    SetSpotRendered(spot, shouldShow)
+                                        local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
+                                        local shouldShow = inShowRange and (not hideMotionCircles)
+                                        SetSpotRendered(spot, shouldShow)
 
-                                    local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
-                                    if standing and distSq < bestStandDistSq then
-                                        bestStandDistSq = distSq
-                                        newStandSpot = spot
+                                        local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
+                                        if standing and distSq < bestStandDistSq then
+                                            bestStandDistSq = distSq
+                                            newStandSpot = spot
+                                        end
                                     end
                                 end
 
@@ -3101,6 +3301,8 @@ local success, err = pcall(function()
             -- ==========================================
             local function PlayHomesteadMotion(spot)
                 if not homesteadMotionsEnabled or isMotionReplaying or not spot then return end
+                local startedAsBeast = IsLocalPlayerBeast()
+                if (spot.motion.beastOnly and not startedAsBeast) or (spot.motion.survivorOnly and startedAsBeast) then return end
 
                 local char = Player.Character
                 local hrp, hum = GetCachedMotionRig()
@@ -3111,7 +3313,7 @@ local success, err = pcall(function()
                 local startWalkSpeed = hum.WalkSpeed
                 local startStatsHealth = ReadFTFNum(stats, "Health")
 
-                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                     SetStatus("مرفوض: أنت مضروب أو في وضع سقوط!", offColor)
                     return
                 end
@@ -3151,7 +3353,7 @@ local success, err = pcall(function()
                     end
                 end))
                 table.insert(activeReplayInterruptConns, hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-                    if startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then
+                    if not startedAsBeast and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then
                         TriggerInterrupt("توقفت: سقوط/زحف (ضربة البيست)!", offColor)
                     end
                 end))
@@ -3258,7 +3460,7 @@ local success, err = pcall(function()
                             local dt = math.clamp(now - lastTickClock, 0.001, 0.1)
                             lastTickClock = now
 
-                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                 TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                 return
                             end
@@ -3377,7 +3579,9 @@ local success, err = pcall(function()
                                     local sf1 = frames[stepIdx]
                                     local sf2 = frames[stepIdx + 1]
                                     if sf1 and sf2 then
-                                        if motion.useRealDoubleJump and IsDoubleJumpTransition(sf1, sf2) then
+                                        local useScriptDJ = motion.scriptDoubleJump or (motion.scriptDoubleJumpAsSurvivor and not startedAsBeast)
+                                        local useRealDJ = motion.useRealDoubleJump and not useScriptDJ
+                                        if useRealDJ and IsDoubleJumpTransition(sf1, sf2) then
                                             -- بوابة الدبل جامب الحقيقي: نترك الفيزياء للعبة ونبعت ضغطة Space حقيقية
                                             -- عشان يلتزم بالـ Delay بتاع FTF بالمللي!
                                             hrp.CFrame = CFrame.new(sf1[2] + delta) * CFrame.Angles(0, math.rad(sf1[3]), 0)
@@ -3395,7 +3599,7 @@ local success, err = pcall(function()
                                             if not (homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken) then
                                                 return
                                             end
-                                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                                 TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                                 return
                                             end
@@ -3413,7 +3617,7 @@ local success, err = pcall(function()
                                             end)
 
                                             while homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and (os.clock() - djStart) < 0.16 do
-                                                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                                     ReleaseVirtualSpace()
                                                     TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                                     return
@@ -3466,6 +3670,9 @@ local success, err = pcall(function()
                                             lastTickClock = os.clock()
                                             idx = math.min(#frames - 1, stepIdx + 1)
                                             break
+                                        elseif useScriptDJ and IsDoubleJumpTransition(sf1, sf2) then
+                                            TriggerScriptDoubleJump(char, hrp, hum, sf2[4])
+                                            SetStatus("دبل جامب السكربت ✓ | حركة " .. spot.numStr, onColor)
                                         end
 
                                         -- مزامنة حالات الـ Humanoid الحقيقية عشان الأنيميشن وريسيت الدبل جامب بعد الهبوط
@@ -3475,10 +3682,12 @@ local success, err = pcall(function()
                                             if nextSt == "J" then
                                                 hum:ChangeState(Enum.HumanoidStateType.Jumping)
                                             elseif nextSt == "L" then
+                                                StopScriptDJTracks(0.10)
                                                 hum:ChangeState(Enum.HumanoidStateType.Landed)
                                             elseif nextSt == "R" and sf1[5] == "L" then
                                                 hum:ChangeState(Enum.HumanoidStateType.Running)
                                             elseif nextSt == "C" then
+                                                StopScriptDJTracks(0.10)
                                                 hum:ChangeState(Enum.HumanoidStateType.Climbing)
                                             elseif nextSt == "F" and sf1[5] == "J" then
                                                 hum:ChangeState(Enum.HumanoidStateType.Freefall)
@@ -3580,6 +3789,7 @@ local success, err = pcall(function()
 
                     if motionReplayToken == myToken then
                         StopMotionCameraSync()
+                        StopScriptDJTracks(0.08)
                         ClearReplayInterruptConns()
                         ReleaseVirtualSpace()
                         UnbindWallhopMoveKeyBlock()
@@ -3618,8 +3828,12 @@ local success, err = pcall(function()
                                 isHoldingLoopX = true
                             end
                         elseif curM and curM.allowXCancel == false then
-                            -- الحركات المقفولة ضد الإلغاء بـ X (3-7، 10، 11، 12)
-                            return
+                            if curM.allowXCancelAsSurvivor and not IsLocalPlayerBeast() then
+                                CancelMotionReplay(false)
+                            else
+                                -- الحركات المقفولة ضد الإلغاء بـ X في وضع البيست
+                                return
+                            end
                         else
                             CancelMotionReplay(false)
                         end
@@ -3691,8 +3905,8 @@ local success, err = pcall(function()
 
             local HomesteadMotionsCard = CreateToggleCard(
                 ContentFrame_Scripts,
-                "حركات Homestead (1-17) [X]",
-                "يشغّل الـ 17 حركة المسجلة مرقّمة بدبل جامب اللعبة الحقيقي وتحريك كاميرا طبيعي (حركة 1 عشوائي ميكس) — X تشغيل/إلغاء.",
+                "حركات Homestead (1-20 | بدون 13) [X]",
+                "يشغّل الـ 19 حركة المسجلة مرقّمة بدبل جامب اللعبة والسكربت وتحريك كاميرا طبيعي — X تشغيل/إلغاء.",
                 function(state)
                     homesteadMotionsEnabled = state
                     if state then
@@ -3774,6 +3988,345 @@ local success, err = pcall(function()
             Enum.KeyCode.U
         )
 
+
+        -- =========================================================
+        -- [ نظام الأبواب الشفافة لماب Homestead (شفافية مثل اللوكر عند الاقتراب) ]
+        -- =========================================================
+        local CleanupTransparentDoors = (function()
+            local DOOR_TARGET_ALPHA = 0.72
+            local DOOR_NEAR_DIST_SQ = 11.5 * 11.5
+            local DOOR_FAR_DIST_SQ = 12.8 * 12.8
+            local DOOR_NEAR_DY = 7.5
+            local DOOR_FAR_DY = 8.5
+            local DOOR_CHECK_INTERVAL = 0.08
+            local DOOR_FADE_SPEED = 5.5
+
+            local transparentDoorsEnabled = false
+            local trackedDoors = {} -- [doorModel] = { anchors, parts, decals, near, curAlpha, targetAlpha, conn }
+            local doorScanToken = 0
+            local doorMonitorToken = 0
+            local doorAddedConn = nil
+            local doorFadeConn = nil
+            local cachedTDChar = nil
+            local cachedTDHrp = nil
+
+            local function GetCachedTDHrp()
+                local char = Player.Character
+                if char ~= cachedTDChar or not cachedTDHrp or not cachedTDHrp.Parent then
+                    cachedTDChar = char
+                    cachedTDHrp = char and char:FindFirstChild("HumanoidRootPart") or nil
+                end
+                return cachedTDHrp
+            end
+
+            local function GetHomesteadDoorRoot()
+                local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
+                if currentMapVal and currentMapVal:IsA("ObjectValue") then
+                    local mapObj = currentMapVal.Value
+                    if mapObj and mapObj:IsDescendantOf(workspace) then
+                        if string.find(mapObj.Name:lower(), "homestead", 1, true) then
+                            return mapObj
+                        end
+                        return nil
+                    end
+                end
+                for _, child in ipairs(workspace:GetChildren()) do
+                    if string.find(child.Name:lower(), "homestead", 1, true) then
+                        return child
+                    end
+                end
+                return nil
+            end
+
+            local function ApplyDoorAlpha(entry, alpha)
+                entry.curAlpha = alpha
+                for i = 1, #entry.parts do
+                    local p = entry.parts[i]
+                    if p and p.Parent then
+                        pcall(function()
+                            p.LocalTransparencyModifier = alpha
+                        end)
+                    end
+                end
+                for i = 1, #entry.decals do
+                    local d = entry.decals[i]
+                    if d.obj and d.obj.Parent then
+                        pcall(function()
+                            d.obj.Transparency = d.orig + (1 - d.orig) * alpha
+                        end)
+                    end
+                end
+            end
+
+            local function StopFadeLoop()
+                if doorFadeConn then
+                    pcall(function() doorFadeConn:Disconnect() end)
+                    doorFadeConn = nil
+                end
+            end
+
+            local function EnsureFadeLoop()
+                if doorFadeConn then return end
+                doorFadeConn = RunService.Heartbeat:Connect(function(dt)
+                    if not transparentDoorsEnabled then
+                        StopFadeLoop()
+                        return
+                    end
+                    local anyActive = false
+                    local step = math.clamp(dt, 0.001, 0.05) * DOOR_FADE_SPEED
+                    for _, entry in pairs(trackedDoors) do
+                        local diff = entry.targetAlpha - entry.curAlpha
+                        if math.abs(diff) > 0.005 then
+                            anyActive = true
+                            local nextAlpha
+                            if math.abs(diff) <= step then
+                                nextAlpha = entry.targetAlpha
+                            else
+                                nextAlpha = entry.curAlpha + (diff > 0 and step or -step)
+                            end
+                            ApplyDoorAlpha(entry, nextAlpha)
+                        elseif entry.curAlpha ~= entry.targetAlpha then
+                            ApplyDoorAlpha(entry, entry.targetAlpha)
+                        end
+                    end
+                    if not anyActive then
+                        StopFadeLoop()
+                    end
+                end)
+            end
+
+            local function ClearTrackedDoors()
+                doorScanToken = doorScanToken + 1
+                doorMonitorToken = doorMonitorToken + 1
+                StopFadeLoop()
+                if doorAddedConn then
+                    pcall(function() doorAddedConn:Disconnect() end)
+                    doorAddedConn = nil
+                end
+                for model, entry in pairs(trackedDoors) do
+                    ApplyDoorAlpha(entry, 0)
+                    if entry.conn then
+                        pcall(function() entry.conn:Disconnect() end)
+                    end
+                    trackedDoors[model] = nil
+                end
+            end
+
+            local function ResolveDoorModel(obj, root)
+                local p = obj and obj.Parent
+                if not p or not p:IsA("Model") or p == root or p == workspace then
+                    return nil
+                end
+                local pName = p.Name:lower()
+                if pName == "doors" or p:FindFirstChildOfClass("Humanoid") then
+                    return nil
+                end
+                if pName == "door" or string.sub(pName, 1, 4) == "door" then
+                    local gp = p.Parent
+                    if gp and gp:IsA("Model") and gp ~= root and gp ~= workspace then
+                        local gpName = gp.Name:lower()
+                        if gpName ~= "doors" and string.find(gpName, "door", 1, true) and not gp:FindFirstChildOfClass("Humanoid") then
+                            return gp
+                        end
+                    end
+                end
+                return p
+            end
+
+            local function RegisterDoorModel(doorModel, root)
+                if not transparentDoorsEnabled then return end
+                if not doorModel or not doorModel:IsA("Model") or trackedDoors[doorModel] then return end
+                if doorModel == root or doorModel == workspace or doorModel.Name:lower() == "doors" then return end
+                if doorModel:FindFirstChildOfClass("Humanoid") then return end
+
+                local anchors = {}
+                local parts = {}
+                local decals = {}
+
+                for _, d in ipairs(doorModel:GetDescendants()) do
+                    if d:IsA("BasePart") and not d:IsA("Terrain") then
+                        local dn = d.Name
+                        if dn == "DoorTrigger" or dn == "ExitDoorTrigger" or dn == "DoorBoard" then
+                            table.insert(anchors, d)
+                        end
+                        if dn ~= "DoorTrigger" and dn ~= "ExitDoorTrigger" and d.Transparency < 0.99 then
+                            table.insert(parts, d)
+                        end
+                    elseif d:IsA("Decal") or d:IsA("Texture") then
+                        if d.Transparency < 0.99 then
+                            table.insert(decals, { obj = d, orig = d.Transparency })
+                        end
+                    end
+                end
+
+                if #parts == 0 then return end
+                if #anchors == 0 then
+                    anchors[1] = parts[1]
+                end
+
+                local entry = {
+                    anchors = anchors,
+                    parts = parts,
+                    decals = decals,
+                    near = false,
+                    curAlpha = 0,
+                    targetAlpha = 0,
+                    conn = nil
+                }
+
+                entry.conn = doorModel.AncestryChanged:Connect(function(_, parent)
+                    if not parent then
+                        local e = trackedDoors[doorModel]
+                        if e then
+                            if e.conn then pcall(function() e.conn:Disconnect() end) end
+                            trackedDoors[doorModel] = nil
+                        end
+                    end
+                end)
+
+                trackedDoors[doorModel] = entry
+            end
+
+            local function StartDoorProximityMonitor()
+                doorMonitorToken = doorMonitorToken + 1
+                local myToken = doorMonitorToken
+
+                task.spawn(function()
+                    while transparentDoorsEnabled and doorMonitorToken == myToken do
+                        local hrp = GetCachedTDHrp()
+                        local needFade = false
+
+                        if hrp then
+                            local px, py, pz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
+                            for _, entry in pairs(trackedDoors) do
+                                local isNearNow = false
+                                local maxDistSq = entry.near and DOOR_FAR_DIST_SQ or DOOR_NEAR_DIST_SQ
+                                local maxDy = entry.near and DOOR_FAR_DY or DOOR_NEAR_DY
+
+                                for i = 1, #entry.anchors do
+                                    local a = entry.anchors[i]
+                                    if a and a.Parent then
+                                        local ap = a.Position
+                                        local dx = px - ap.X
+                                        local dz = pz - ap.Z
+                                        local dy = math.abs(py - ap.Y)
+                                        if dy <= maxDy and (dx * dx + dz * dz) <= maxDistSq then
+                                            isNearNow = true
+                                            break
+                                        end
+                                    end
+                                end
+
+                                if isNearNow ~= entry.near then
+                                    entry.near = isNearNow
+                                    entry.targetAlpha = isNearNow and DOOR_TARGET_ALPHA or 0
+                                    needFade = true
+                                end
+                            end
+                        else
+                            for _, entry in pairs(trackedDoors) do
+                                if entry.near then
+                                    entry.near = false
+                                    entry.targetAlpha = 0
+                                    needFade = true
+                                end
+                            end
+                        end
+
+                        if needFade then
+                            EnsureFadeLoop()
+                        end
+
+                        task.wait(DOOR_CHECK_INTERVAL)
+                    end
+                end)
+            end
+
+            local function ScanHomesteadDoors()
+                ClearTrackedDoors()
+                if not transparentDoorsEnabled then return end
+
+                local root = GetHomesteadDoorRoot()
+                if not root then return end
+
+                doorScanToken = doorScanToken + 1
+                local myScanToken = doorScanToken
+
+                task.spawn(function()
+                    local descendants = root:GetDescendants()
+                    for idx = 1, #descendants do
+                        if not transparentDoorsEnabled or doorScanToken ~= myScanToken then return end
+                        local obj = descendants[idx]
+                        if obj:IsA("BasePart") then
+                            local n = obj.Name
+                            if n == "DoorTrigger" or n == "ExitDoorTrigger" or n == "DoorBoard" then
+                                local dm = ResolveDoorModel(obj, root)
+                                if dm then
+                                    pcall(RegisterDoorModel, dm, root)
+                                end
+                            end
+                        end
+                        if idx % 350 == 0 then
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
+
+                    if transparentDoorsEnabled and doorScanToken == myScanToken then
+                        StartDoorProximityMonitor()
+                    end
+                end)
+
+                doorAddedConn = root.DescendantAdded:Connect(function(obj)
+                    if not transparentDoorsEnabled then return end
+                    if obj:IsA("BasePart") then
+                        local n = obj.Name
+                        if n == "DoorTrigger" or n == "ExitDoorTrigger" or n == "DoorBoard" then
+                            task.delay(0.15, function()
+                                if transparentDoorsEnabled and obj and obj.Parent then
+                                    local dm = ResolveDoorModel(obj, root)
+                                    if dm then
+                                        pcall(RegisterDoorModel, dm, root)
+                                    end
+                                end
+                            end)
+                        end
+                    end
+                end)
+            end
+
+            local tdCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
+            if tdCurrentMapObj and tdCurrentMapObj:IsA("ObjectValue") then
+                table.insert(GlobalConnections, tdCurrentMapObj.Changed:Connect(function()
+                    ClearTrackedDoors()
+                    if transparentDoorsEnabled then
+                        task.delay(0.75, function()
+                            if transparentDoorsEnabled then
+                                ScanHomesteadDoors()
+                            end
+                        end)
+                    end
+                end))
+            end
+
+            CreateToggleCard(
+                ContentFrame_Scripts,
+                "الأبواب الشفافة",
+                "عند الاقتراب من أي باب في ماب Homestead يصبح شفافاً مثل اللوكر للرؤية خلفه بوضوح.",
+                function(state)
+                    transparentDoorsEnabled = state and true or false
+                    if transparentDoorsEnabled then
+                        ScanHomesteadDoors()
+                    else
+                        ClearTrackedDoors()
+                    end
+                end
+            )
+
+            return function()
+                transparentDoorsEnabled = false
+                ClearTrackedDoors()
+            end
+        end)()
         local function CreateScriptButton(parent, text, scriptUrl, layoutOrder, descText)
             local Btn = Instance.new("TextButton")
             Btn.Size = UDim2.new(1, 0, 0, descText and 56 or 48)
@@ -4027,6 +4580,7 @@ local success, err = pcall(function()
             end
 
             if CleanupHomesteadMotions then pcall(CleanupHomesteadMotions) end
+            if CleanupTransparentDoors then pcall(CleanupTransparentDoors) end
 
             for _, conn in ipairs(GlobalConnections) do
                 if conn then pcall(function() conn:Disconnect() end) end
@@ -4054,5 +4608,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V25.2 Loaded Successfully (17 Motions + Mix #1 + New #8 & #17)!")
+    print("Ghost Hub V25.6 Loaded Successfully (19 Motions | #9 Beast-Only | #4,#5,#12 Survivor Script DJ | Transparent Doors)!")
 end
