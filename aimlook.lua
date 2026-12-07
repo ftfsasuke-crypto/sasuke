@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Auto Hammer, Open Doors Dot, Homestead 21 Motions [X], Silent Jump [U], Transparent Closed Doors
--- VERSION: V25.9 (21 MOTIONS | #9,#21,#22 BEAST-ONLY | #17 BEAST NO-X-CANCEL | #21,#22 FAR SHOW | CLEAN EN UI)
+-- Integrated Tools: Homestead Leaves [T], Silent Jump [U], Homestead X-Ray [V], Auto Hammer, Open Doors Dot, Homestead 21 Motions [X], Transparent Closed Doors
+-- VERSION: V26.0 (21 MOTIONS | HOMESTEAD X-RAY [V] | #9,#21,#22 BEAST-ONLY | #17 BEAST NO-X-CANCEL | #21,#22 FAR SHOW | CLEAN EN UI)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -18,6 +18,7 @@ local success, err = pcall(function()
     if _G.GhostHomesteadMotion2Cleanup then pcall(_G.GhostHomesteadMotion2Cleanup) end
     if _G.GhostHomesteadStandaloneCleanup then pcall(_G.GhostHomesteadStandaloneCleanup) end
     if _G.GhostSilentJumpCleanup then pcall(_G.GhostSilentJumpCleanup) end
+    if _G.GhostHomesteadXRayCleanup then pcall(_G.GhostHomesteadXRayCleanup) end
 
     local GlobalConnections = {}
     local Player = game.Players.LocalPlayer
@@ -83,11 +84,12 @@ local success, err = pcall(function()
         end
 
         local REMOTE_URLS = {
-            Aimbot     = "https://pastebin.com/raw/y8bkBqzA",
-            Leaves     = "https://pastebin.com/raw/MHGMaUqU",
-            Hammer     = "https://pastebin.com/raw/Ykqdpvs8",
-            Doors      = "https://pastebin.com/raw/4RgpGZGQ",
-            SilentJump = "https://pastebin.com/raw/FEDMbABw",
+            Aimbot        = "https://pastebin.com/raw/y8bkBqzA",
+            Leaves        = "https://pastebin.com/raw/MHGMaUqU",
+            Hammer        = "https://pastebin.com/raw/Ykqdpvs8",
+            Doors         = "https://pastebin.com/raw/4RgpGZGQ",
+            SilentJump    = "https://pastebin.com/raw/FEDMbABw",
+            HomesteadXRay = "https://pastebin.com/raw/AK7ZwvYL",
         }
 
         local hubAlive = true
@@ -661,6 +663,9 @@ local success, err = pcall(function()
 
         local ToggleSilentJumpModule = BindRemoteToggle("GhostSilentJumpAPI", REMOTE_URLS.SilentJump)
         CreateToggleCard(ContentFrame_Scripts, "Silent Jump", ToggleSilentJumpModule, Enum.KeyCode.U)
+
+        local ToggleHomesteadXRayModule = BindRemoteToggle("GhostHomesteadXRayAPI", REMOTE_URLS.HomesteadXRay)
+        CreateToggleCard(ContentFrame_Scripts, "Homestead X-Ray", ToggleHomesteadXRayModule, Enum.KeyCode.V)
 
         local ToggleHammerModule = BindRemoteToggle("GhostHammerAPI", REMOTE_URLS.Hammer)
         CreateToggleCard(ContentFrame_Scripts, "Fast Hammer", ToggleHammerModule)
@@ -4967,5 +4972,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V25.9 Loaded Successfully (21 Motions | #9,#21,#22 Beast-Only | #17 Beast No-X-Cancel | #21,#22 Far Show | Transparent Closed Doors)!")
+    print("Ghost Hub V26.0 Loaded Successfully (21 Motions | Homestead X-Ray [V] | #9,#21,#22 Beast-Only | #17 Beast No-X-Cancel | #21,#22 Far Show | Transparent Closed Doors)!")
 end
