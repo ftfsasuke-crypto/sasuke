@@ -2,8 +2,8 @@
 -- PRIVATE SCRIPT INTERFACE (HUB + NEW FULL AIMBOT)
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
--- Integrated Tools: Homestead Leaves [T], Auto Hammer, Open Doors Dot, Homestead 19 Motions [X], Silent Jump [U], Transparent Doors
--- VERSION: V25.6 (19 MOTIONS | #9 BEAST-ONLY | #4,#5,#12 SURVIVOR SCRIPT DJ | TRANSPARENT DOORS)
+-- Integrated Tools: Homestead Leaves [T], Auto Hammer, Open Doors Dot, Homestead 21 Motions [X], Silent Jump [U], Transparent Closed Doors
+-- VERSION: V25.9 (21 MOTIONS | #9,#21,#22 BEAST-ONLY | #17 BEAST NO-X-CANCEL | #21,#22 FAR SHOW | CLEAN EN UI)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -267,7 +267,7 @@ local success, err = pcall(function()
         Title.Size = UDim2.new(0, 0, 1, 0)
         Title.AutomaticSize = Enum.AutomaticSize.X
         Title.BackgroundTransparency = 1
-        Title.Text = "واجهة السكربت الخاصه بيا"
+        Title.Text = "Ghost Hub"
         Title.TextColor3 = textColor
         Title.Font = Enum.Font.GothamBold
         Title.TextSize = 15
@@ -275,22 +275,6 @@ local success, err = pcall(function()
         Title.LayoutOrder = 2
         Title.ZIndex = 4
         Title.Parent = TitleHolder
-
-        local HubBadge = Instance.new("TextLabel")
-        HubBadge.Size = UDim2.new(0, 64, 0, 20)
-        HubBadge.BackgroundColor3 = Color3.fromRGB(24, 36, 62)
-        HubBadge.Text = "VIP HUB"
-        HubBadge.TextColor3 = goldColor
-        HubBadge.Font = Enum.Font.GothamBold
-        HubBadge.TextSize = 10
-        HubBadge.LayoutOrder = 3
-        HubBadge.ZIndex = 4
-        HubBadge.Parent = TitleHolder
-        Instance.new("UICorner", HubBadge).CornerRadius = UDim.new(0, 6)
-        local HubBadgeStroke = Instance.new("UIStroke", HubBadge)
-        HubBadgeStroke.Color = goldColor
-        HubBadgeStroke.Transparency = 0.62
-        HubBadgeStroke.Thickness = 1
 
         local CloseBtn = Instance.new("TextButton")
         CloseBtn.Size = UDim2.new(0, 28, 0, 26)
@@ -338,7 +322,7 @@ local success, err = pcall(function()
         SidebarLine.Parent = MainFrame
 
         local SidebarTabsContainer = Instance.new("Frame")
-        SidebarTabsContainer.Size = UDim2.new(1, 0, 1, -86)
+        SidebarTabsContainer.Size = UDim2.new(1, 0, 1, -70)
         SidebarTabsContainer.Position = UDim2.new(0, 0, 0, 0)
         SidebarTabsContainer.BackgroundTransparency = 1
         SidebarTabsContainer.ZIndex = 2
@@ -357,8 +341,8 @@ local success, err = pcall(function()
 
         -- بطاقة البروفايل أسفل القائمة الجانبية
         local ProfileCard = Instance.new("Frame")
-        ProfileCard.Size = UDim2.new(1, -20, 0, 66)
-        ProfileCard.Position = UDim2.new(0, 10, 1, -76)
+        ProfileCard.Size = UDim2.new(1, -20, 0, 50)
+        ProfileCard.Position = UDim2.new(0, 10, 1, -60)
         ProfileCard.BackgroundColor3 = Color3.fromRGB(16, 23, 40)
         ProfileCard.BorderSizePixel = 0
         ProfileCard.ZIndex = 3
@@ -370,7 +354,7 @@ local success, err = pcall(function()
 
         local AvatarImg = Instance.new("ImageLabel")
         AvatarImg.Size = UDim2.new(0, 34, 0, 34)
-        AvatarImg.Position = UDim2.new(0, 8, 0, 8)
+        AvatarImg.Position = UDim2.new(0, 8, 0.5, -17)
         AvatarImg.BackgroundColor3 = Color3.fromRGB(24, 35, 58)
         AvatarImg.ZIndex = 4
         AvatarImg.Parent = ProfileCard
@@ -390,7 +374,7 @@ local success, err = pcall(function()
 
         local ProfileName = Instance.new("TextLabel")
         ProfileName.Size = UDim2.new(1, -52, 0, 18)
-        ProfileName.Position = UDim2.new(0, 48, 0, 9)
+        ProfileName.Position = UDim2.new(0, 48, 0, 8)
         ProfileName.BackgroundTransparency = 1
         ProfileName.Text = Player.DisplayName
         ProfileName.TextColor3 = textColor
@@ -403,27 +387,15 @@ local success, err = pcall(function()
 
         local ProfileHint = Instance.new("TextLabel")
         ProfileHint.Size = UDim2.new(1, -52, 0, 14)
-        ProfileHint.Position = UDim2.new(0, 48, 0, 27)
+        ProfileHint.Position = UDim2.new(0, 48, 0, 26)
         ProfileHint.BackgroundTransparency = 1
-        ProfileHint.Text = "متصل الآن"
+        ProfileHint.Text = "Online"
         ProfileHint.TextColor3 = onColor
         ProfileHint.Font = Enum.Font.GothamSemibold
         ProfileHint.TextSize = 9
         ProfileHint.TextXAlignment = Enum.TextXAlignment.Left
         ProfileHint.ZIndex = 4
         ProfileHint.Parent = ProfileCard
-
-        local KeyHintLbl = Instance.new("TextLabel")
-        KeyHintLbl.Size = UDim2.new(1, -12, 0, 16)
-        KeyHintLbl.Position = UDim2.new(0, 6, 1, -20)
-        KeyHintLbl.BackgroundTransparency = 1
-        KeyHintLbl.Text = "RightShift لإخفاء/إظهار"
-        KeyHintLbl.TextColor3 = subTextColor
-        KeyHintLbl.Font = Enum.Font.Gotham
-        KeyHintLbl.TextSize = 9
-        KeyHintLbl.TextXAlignment = Enum.TextXAlignment.Center
-        KeyHintLbl.ZIndex = 4
-        KeyHintLbl.Parent = ProfileCard
 
         local function CreateCategoryButton(name, order, isActive)
             local Btn = Instance.new("TextButton")
@@ -466,7 +438,7 @@ local success, err = pcall(function()
             return Btn, Accent, BtnStroke
         end
 
-        local CategoryBtn_Scripts, AccentLine_Scripts, Stroke_Scripts = CreateCategoryButton("السكربتات", 1, true)
+        local CategoryBtn_Scripts, AccentLine_Scripts, Stroke_Scripts = CreateCategoryButton("Scripts", 1, true)
 
         local function CreateContentFrame(isVisible)
             local Frame = Instance.new("ScrollingFrame")
@@ -484,7 +456,7 @@ local success, err = pcall(function()
 
             local Layout = Instance.new("UIListLayout")
             Layout.SortOrder = Enum.SortOrder.LayoutOrder
-            Layout.Padding = UDim.new(0, 9)
+            Layout.Padding = UDim.new(0, 8)
             Layout.Parent = Frame
 
             local Padding = Instance.new("UIPadding")
@@ -512,14 +484,14 @@ local success, err = pcall(function()
             Holder.Parent = parent
 
             local Lbl = Instance.new("TextLabel")
-            Lbl.Size = UDim2.new(1, -4, 1, 0)
-            Lbl.Position = UDim2.new(0, 0, 0, 0)
+            Lbl.Size = UDim2.new(1, -8, 1, 0)
+            Lbl.Position = UDim2.new(0, 4, 0, 0)
             Lbl.BackgroundTransparency = 1
             Lbl.Text = text
             Lbl.TextColor3 = accentColor
             Lbl.Font = Enum.Font.GothamBold
             Lbl.TextSize = 12
-            Lbl.TextXAlignment = Enum.TextXAlignment.Right
+            Lbl.TextXAlignment = Enum.TextXAlignment.Left
             Lbl.Parent = Holder
 
             local Line = Instance.new("Frame")
@@ -532,20 +504,19 @@ local success, err = pcall(function()
             return Holder
         end
 
-        -- عناوين الأقسام (عشان الايمبوت و FTF يظهروا أول حاجة فوق قبل كل الخيارات)
-        CreateSectionHeader(ContentFrame_Scripts, "السكربتات الأساسية", 1)
-        CreateSectionHeader(ContentFrame_Scripts, "الأدوات والخيارات (ON / OFF)", 10)
+        CreateSectionHeader(ContentFrame_Scripts, "Main Scripts", 1)
+        CreateSectionHeader(ContentFrame_Scripts, "Tools & Toggles", 10)
 
         -- =========================================================
-        -- أزرار الواجهة والتبويبات (بطاقات iOS عصرية)
+        -- أزرار الواجهة والتبويبات (بطاقات عصرية منظمة بدون نصوص وصف)
         -- =========================================================
         local toggleCardOrder = 10
 
-        local function CreateToggleCard(parent, titleText, descText, onToggleCallback, keyBindCode, extraLeftPad)
+        local function CreateToggleCard(parent, titleText, onToggleCallback, keyBindCode, extraRightPad)
             toggleCardOrder = toggleCardOrder + 1
 
             local Card = Instance.new("Frame")
-            Card.Size = UDim2.new(1, 0, 0, 62)
+            Card.Size = UDim2.new(1, 0, 0, 46)
             Card.BackgroundColor3 = elementColor
             Card.LayoutOrder = toggleCardOrder
             Card.Parent = parent
@@ -557,35 +528,23 @@ local success, err = pcall(function()
             Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             Stroke.Parent = Card
 
-            local leftPad = (keyBindCode and 152 or 114) + (extraLeftPad or 0)
+            local rightPad = (keyBindCode and 152 or 114) + (extraRightPad or 0)
 
             local TitleLbl = Instance.new("TextLabel")
-            TitleLbl.Size = UDim2.new(1, -(leftPad + 14), 0, 22)
-            TitleLbl.Position = UDim2.new(0, leftPad, 0, 9)
+            TitleLbl.Size = UDim2.new(1, -(rightPad + 20), 1, 0)
+            TitleLbl.Position = UDim2.new(0, 16, 0, 0)
             TitleLbl.BackgroundTransparency = 1
             TitleLbl.Text = titleText
             TitleLbl.TextColor3 = textColor
             TitleLbl.Font = Enum.Font.GothamBold
             TitleLbl.TextSize = 13
-            TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+            TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
             TitleLbl.Parent = Card
-
-            local DescLbl = Instance.new("TextLabel")
-            DescLbl.Size = UDim2.new(1, -(leftPad + 14), 0, 24)
-            DescLbl.Position = UDim2.new(0, leftPad, 0, 32)
-            DescLbl.BackgroundTransparency = 1
-            DescLbl.Text = descText
-            DescLbl.TextColor3 = subTextColor
-            DescLbl.Font = Enum.Font.Gotham
-            DescLbl.TextSize = 10
-            DescLbl.TextXAlignment = Enum.TextXAlignment.Right
-            DescLbl.TextWrapped = true
-            DescLbl.Parent = Card
 
             -- سويتش iOS عصري متحرك
             local SwitchTrack = Instance.new("Frame")
             SwitchTrack.Size = UDim2.new(0, 44, 0, 22)
-            SwitchTrack.Position = UDim2.new(0, 14, 0.5, -11)
+            SwitchTrack.Position = UDim2.new(1, -58, 0.5, -11)
             SwitchTrack.BackgroundColor3 = Color3.fromRGB(36, 44, 66)
             SwitchTrack.BorderSizePixel = 0
             SwitchTrack.Parent = Card
@@ -606,7 +565,7 @@ local success, err = pcall(function()
 
             local StatusLbl = Instance.new("TextLabel")
             StatusLbl.Size = UDim2.new(0, 38, 0, 22)
-            StatusLbl.Position = UDim2.new(0, 64, 0.5, -11)
+            StatusLbl.Position = UDim2.new(1, -102, 0.5, -11)
             StatusLbl.BackgroundColor3 = Color3.fromRGB(52, 26, 34)
             StatusLbl.Text = "OFF"
             StatusLbl.TextColor3 = offColor
@@ -618,7 +577,7 @@ local success, err = pcall(function()
             if keyBindCode then
                 local KeyPill = Instance.new("TextLabel")
                 KeyPill.Size = UDim2.new(0, 34, 0, 22)
-                KeyPill.Position = UDim2.new(0, 108, 0.5, -11)
+                KeyPill.Position = UDim2.new(1, -142, 0.5, -11)
                 KeyPill.BackgroundColor3 = Color3.fromRGB(26, 36, 60)
                 KeyPill.Text = "[" .. keyBindCode.Name .. "]"
                 KeyPill.TextColor3 = goldColor
@@ -698,16 +657,19 @@ local success, err = pcall(function()
         -- [ الوحدات الخارجية المربوطة عبر Pastebin (ON / OFF) ]
         -- =========================================================
         local ToggleLeavesModule = BindRemoteToggle("GhostLeavesAPI", REMOTE_URLS.Leaves)
-        CreateToggleCard(ContentFrame_Scripts, "إخفاء شجر Homestead", "يخفي أوراق الشجر المزعجة في الماب لزيادة الأداء والرؤية.", ToggleLeavesModule, Enum.KeyCode.T)
+        CreateToggleCard(ContentFrame_Scripts, "Hide Homestead Leaves", ToggleLeavesModule, Enum.KeyCode.T)
+
+        local ToggleSilentJumpModule = BindRemoteToggle("GhostSilentJumpAPI", REMOTE_URLS.SilentJump)
+        CreateToggleCard(ContentFrame_Scripts, "Silent Jump", ToggleSilentJumpModule, Enum.KeyCode.U)
 
         local ToggleHammerModule = BindRemoteToggle("GhostHammerAPI", REMOTE_URLS.Hammer)
-        CreateToggleCard(ContentFrame_Scripts, "سكربت الهمر السريع (FTF)", "يفعّل الضغط السريع بالهمر تلقائياً عند الضغط المستمر بكليك شمال (سرعة 10).", ToggleHammerModule)
+        CreateToggleCard(ContentFrame_Scripts, "Fast Hammer", ToggleHammerModule)
 
         local ToggleDoorsModule = BindRemoteToggle("GhostDoorsAPI", REMOTE_URLS.Doors)
-        CreateToggleCard(ContentFrame_Scripts, "نقطة الأبواب المفتوحة (FTF)", "يظهر نقطة خضراء في منتصف أي باب مفتوح فقط (بدون الإكزيت وبدون لاج).", ToggleDoorsModule)
+        CreateToggleCard(ContentFrame_Scripts, "Open Doors Dot", ToggleDoorsModule)
 
         -- =========================================================
-        -- [ نظام حركات Homestead المطوّر (16 حركة 1-16 | دبل جامب حقيقي | كاميرا إنسانية ناعمة | زر اختفاء/ظهور) ]
+        -- [ نظام حركات Homestead المطوّر (21 حركة 1-22 بدون 13 | دبل جامب حقيقي | كاميرا إنسانية ناعمة | زر اختفاء/ظهور) ]
         -- =========================================================
         local isHomesteadMotionActive = false
         _G.GhostHomesteadMotionActive = false
@@ -817,6 +779,16 @@ local success, err = pcall(function()
                 if d.Name ~= "Floor" then return false end
                 local s = d.Size
                 return math.abs(s.X - 10.5) <= 0.6 and math.abs(s.Y - 1.0) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
+            end
+
+            local function MatchAnchorUnion21(d)
+                local s = d.Size
+                return math.abs(s.X - 17.68) <= 1.0 and math.abs(s.Y - 17.68) <= 1.0 and math.abs(s.Z - 48.0) <= 1.5
+            end
+
+            local function MatchAnchorUnion22(d)
+                local s = d.Size
+                return math.abs(s.X - 48.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 24.0) <= 1.5
             end
 
             local HOMESTEAD_MOTIONS = {
@@ -2406,7 +2378,7 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.45,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = false,
-            		allowXCancel = true,
+            		allowXCancel = false,
             		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorBlock3,
             		frames = {
@@ -2623,6 +2595,123 @@ local success, err = pcall(function()
             			{1.214, Vector3.new(-37.16, 21.14, 120.36), -159.0, Vector3.new(11.7, 2.2, 10.9), "R", Vector3.new(0.36, 0.36, 0.86)},
             			{1.264, Vector3.new(-37.03, 21.19, 120.49), 155.1, Vector3.new(0.0, 0.4, 0.0), "R", Vector3.new(-0.41, 0.01, 0.91)},
             			{1.313, Vector3.new(-37.03, 21.20, 120.49), 142.9, Vector3.new(0.0, 0.1, 0.0), "R", Vector3.new(-0.60, -0.03, 0.80)},
+            		}
+            	},
+            	{
+            		num = 21,
+            		id = "Motion21",
+            		displayName = "Motion 21 (Beast)",
+            		refAnchorPos = Vector3.new(-28.10, 30.33, 111.92),
+            		refStandPos = Vector3.new(-48.37, 24.57, 105.45),
+            		standRadiusXZ = 2.25,
+            		discDiameter = 2.05,
+            		dotSize = 30,
+            		showDistance = 22.0,
+            		showDyMin = -8.0,
+            		showDyMax = 14.0,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		beastOnly = true,
+            		allowXCancel = true,
+            		matchPart = MatchAnchorUnion21,
+            		frames = {
+            			{0.000, Vector3.new(-48.37, 27.57, 105.45), 3.2, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.018, Vector3.new(-48.37, 27.57, 105.45), 3.2, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.050, Vector3.new(-48.39, 27.47, 105.16), 3.2, Vector3.new(-0.6, -5.7, -11.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.100, Vector3.new(-48.42, 26.92, 104.60), 3.2, Vector3.new(-0.6, -15.5, -11.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.149, Vector3.new(-48.45, 26.27, 104.03), 3.2, Vector3.new(-0.6, -8.7, -11.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.200, Vector3.new(-48.49, 26.00, 103.42), 3.2, Vector3.new(-0.6, -4.3, -11.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.250, Vector3.new(-48.52, 25.58, 102.90), 3.2, Vector3.new(-0.6, -13.3, -11.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.301, Vector3.new(-48.55, 24.96, 102.25), 3.2, Vector3.new(-0.8, -9.1, -14.3), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.318, Vector3.new(-48.56, 24.82, 102.06), 3.2, Vector3.new(-0.9, -11.5, -15.8), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.367, Vector3.new(-48.60, 23.98, 101.46), 3.2, Vector3.new(-0.5, -21.3, -8.6), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.367, Vector3.new(-48.60, 23.98, 101.46), 3.2, Vector3.new(-0.5, -21.3, -8.6), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.400, Vector3.new(-48.61, 23.15, 101.26), 8.5, Vector3.new(-0.2, -27.9, -3.9), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.450, Vector3.new(-48.61, 21.49, 101.26), 10.8, Vector3.new(0.2, -37.7, 3.3), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.500, Vector3.new(-48.59, 19.34, 101.62), 10.8, Vector3.new(0.6, -47.5, 10.4), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.551, Vector3.new(-48.55, 16.69, 102.32), 10.8, Vector3.new(0.9, -57.3, 16.0), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.599, Vector3.new(-48.50, 13.56, 103.12), 10.8, Vector3.new(0.9, -67.1, 16.0), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.651, Vector3.new(-48.46, 11.13, 103.98), 5.2, Vector3.new(0.9, 13.2, 16.0), "L", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.685, Vector3.new(-48.43, 11.51, 104.52), 3.2, Vector3.new(0.9, 7.4, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.733, Vector3.new(-48.39, 11.66, 105.25), 3.2, Vector3.new(0.9, 1.5, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.783, Vector3.new(-48.34, 11.69, 106.05), 3.2, Vector3.new(0.9, 0.2, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.834, Vector3.new(-48.30, 11.70, 106.85), 3.2, Vector3.new(0.9, 0.0, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.885, Vector3.new(-48.25, 11.70, 107.71), 3.2, Vector3.new(0.9, 0.0, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.934, Vector3.new(-48.20, 11.43, 108.51), 3.2, Vector3.new(0.9, -9.8, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{0.983, Vector3.new(-48.16, 10.76, 109.24), 3.2, Vector3.new(0.9, -18.8, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.000, Vector3.new(-48.15, 10.41, 109.51), 8.5, Vector3.new(0.9, -22.1, 16.0), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.051, Vector3.new(-48.10, 8.91, 110.37), 10.8, Vector3.new(0.9, -32.7, 16.0), "F", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.068, Vector3.new(-48.09, 8.33, 110.64), 5.2, Vector3.new(0.9, -36.0, 16.0), "L", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.100, Vector3.new(-48.06, 8.08, 111.17), 3.2, Vector3.new(0.9, 3.3, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.149, Vector3.new(-48.02, 8.17, 111.90), 3.2, Vector3.new(0.9, 1.0, 16.0), "R", Vector3.new(-0.02, -0.96, -0.30)},
+            			{1.187, Vector3.new(-47.99, 8.19, 112.44), 4.4, Vector3.new(0.9, 0.3, 16.0), "R", Vector3.new(-0.02, -0.95, -0.30)},
+            			{1.203, Vector3.new(-47.97, 8.20, 112.70), 10.5, Vector3.new(1.2, 0.2, 16.0), "R", Vector3.new(-0.06, -0.95, -0.32)},
+            			{1.250, Vector3.new(-47.95, 8.20, 112.88), 54.5, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.44, -0.83, -0.33)},
+            			{1.301, Vector3.new(-47.95, 8.20, 112.88), 118.4, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.71, -0.61, 0.36)},
+            		}
+            	},
+            	{
+            		num = 22,
+            		id = "Motion22",
+            		displayName = "Motion 22 (Beast)",
+            		refAnchorPos = Vector3.new(-28.10, 30.33, 167.08),
+            		refStandPos = Vector3.new(-48.15, 24.29, 173.82),
+            		standRadiusXZ = 2.25,
+            		discDiameter = 2.05,
+            		dotSize = 30,
+            		showDistance = 22.0,
+            		showDyMin = -8.0,
+            		showDyMax = 14.0,
+            		stopVelocityAtEnd = true,
+            		useRealDoubleJump = false,
+            		beastOnly = true,
+            		allowXCancel = true,
+            		matchPart = MatchAnchorUnion22,
+            		frames = {
+            			{0.000, Vector3.new(-48.15, 27.29, 173.82), -178.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.001, Vector3.new(-48.15, 27.29, 173.82), -178.7, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.036, Vector3.new(-48.14, 27.20, 174.11), -178.6, Vector3.new(0.3, -5.7, 11.3), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.084, Vector3.new(-48.13, 26.64, 174.68), -178.5, Vector3.new(0.3, -15.5, 11.3), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.132, Vector3.new(-48.11, 26.07, 175.20), -178.3, Vector3.new(0.3, -6.9, 11.3), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.167, Vector3.new(-48.10, 25.98, 175.62), -178.3, Vector3.new(0.3, -5.2, 11.3), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.216, Vector3.new(-48.09, 25.51, 176.14), -178.2, Vector3.new(0.3, -14.2, 11.3), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.267, Vector3.new(-48.07, 24.97, 176.73), -178.2, Vector3.new(0.4, -8.0, 13.7), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.283, Vector3.new(-48.06, 24.81, 176.98), -178.2, Vector3.new(0.5, -11.2, 15.8), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.333, Vector3.new(-48.04, 23.98, 177.58), -178.2, Vector3.new(0.3, -21.0, 8.7), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.350, Vector3.new(-48.04, 23.49, 177.72), -178.2, Vector3.new(0.2, -25.1, 5.7), "R", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.368, Vector3.new(-48.03, 23.15, 177.78), -174.6, Vector3.new(0.1, -27.6, 3.9), "F", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.416, Vector3.new(-48.04, 21.51, 177.78), -170.5, Vector3.new(-0.1, -37.4, -3.3), "F", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.466, Vector3.new(-48.05, 19.38, 177.42), -172.4, Vector3.new(-0.3, -47.2, -10.4), "F", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.516, Vector3.new(-48.07, 16.75, 176.72), -172.4, Vector3.new(-0.5, -57.0, -16.0), "F", Vector3.new(0.01, -0.96, 0.27)},
+            			{0.568, Vector3.new(-48.10, 13.35, 175.86), -170.4, Vector3.new(-0.5, -67.6, -16.0), "F", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.616, Vector3.new(-48.12, 10.85, 175.12), -176.2, Vector3.new(-0.6, 7.7, -16.0), "L", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.651, Vector3.new(-48.14, 11.42, 174.52), -178.0, Vector3.new(-0.6, 10.5, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.700, Vector3.new(-48.17, 11.65, 173.72), -178.0, Vector3.new(-0.6, 1.8, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.749, Vector3.new(-48.20, 11.69, 172.99), -178.0, Vector3.new(-0.6, 0.3, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.800, Vector3.new(-48.23, 11.70, 172.13), -178.0, Vector3.new(-0.6, 0.0, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.850, Vector3.new(-48.26, 11.70, 171.33), -178.0, Vector3.new(-0.6, 0.0, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.899, Vector3.new(-48.28, 11.48, 170.59), -177.5, Vector3.new(-0.6, -9.0, -16.0), "R", Vector3.new(0.01, -0.96, 0.28)},
+            			{0.951, Vector3.new(-48.31, 10.68, 169.73), -169.0, Vector3.new(-0.6, -19.6, -16.0), "R", Vector3.new(0.06, -0.96, 0.29)},
+            			{0.967, Vector3.new(-48.34, 10.32, 169.46), -153.2, Vector3.new(-2.8, -22.9, -15.7), "F", Vector3.new(0.12, -0.95, 0.30)},
+            			{1.017, Vector3.new(-48.66, 8.91, 168.75), -98.2, Vector3.new(-9.1, -32.7, -12.5), "F", Vector3.new(0.55, -0.82, 0.16)},
+            			{1.018, Vector3.new(-48.66, 8.91, 168.75), -98.2, Vector3.new(-9.1, -32.7, -12.5), "F", Vector3.new(0.55, -0.82, 0.16)},
+            			{1.032, Vector3.new(-48.74, 8.48, 168.65), -78.5, Vector3.new(-4.6, -35.1, -6.3), "L", Vector3.new(0.67, -0.74, -0.10)},
+            			{1.067, Vector3.new(-48.76, 8.08, 168.61), -32.1, Vector3.new(-0.0, 3.3, -0.0), "R", Vector3.new(0.47, -0.55, -0.69)},
+            			{1.084, Vector3.new(-48.76, 8.13, 168.61), -8.6, Vector3.new(-0.0, 2.6, -0.0), "R", Vector3.new(0.16, -0.45, -0.88)},
+            			{1.134, Vector3.new(-48.79, 8.19, 168.00), 7.6, Vector3.new(-2.3, 0.5, -15.8), "R", Vector3.new(-0.12, -0.36, -0.93)},
+            			{1.182, Vector3.new(-48.86, 8.20, 167.27), -0.2, Vector3.new(-0.6, 0.1, -16.0), "R", Vector3.new(0.00, -0.36, -0.93)},
+            			{1.234, Vector3.new(-48.84, 8.20, 166.41), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.283, Vector3.new(-48.80, 8.20, 165.67), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.332, Vector3.new(-48.76, 8.20, 164.87), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.382, Vector3.new(-48.72, 8.20, 164.08), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.417, Vector3.new(-48.69, 8.20, 163.48), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.467, Vector3.new(-48.65, 8.20, 162.68), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.518, Vector3.new(-48.61, 8.20, 161.88), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.567, Vector3.new(-48.57, 8.20, 161.15), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.618, Vector3.new(-48.53, 8.20, 160.28), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.619, Vector3.new(-48.53, 8.20, 160.28), -2.9, Vector3.new(0.8, 0.0, -16.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.667, Vector3.new(-48.52, 8.20, 160.10), -2.9, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.05, -0.37, -0.93)},
+            			{1.716, Vector3.new(-48.52, 8.20, 160.10), -2.5, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.04, -0.37, -0.93)},
             		}
             	}
             }
@@ -3086,7 +3175,7 @@ local success, err = pcall(function()
                                         local distSq = dx * dx + dz * dz
                                         local dy = py - sp.Y
 
-                                        local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
+                                        local inShowRange = (distSq <= (spot.showDistSq or MOTION_SHOW_DIST_SQ)) and (dy >= (spot.showDyMin or -4.5) and dy <= (spot.showDyMax or 8.0))
                                         local shouldShow = inShowRange and (not hideMotionCircles)
                                         SetSpotRendered(spot, shouldShow)
 
@@ -3105,17 +3194,18 @@ local success, err = pcall(function()
                                         local col = isSelected and MOTION_COLOR_GREEN or MOTION_COLOR_RED
                                         spot.discPart.Color = col
                                         spot.dot.BackgroundColor3 = col
+                                        local baseDot = spot.dotBaseSize or 26
                                         if isSelected then
                                             if spot.motion.requireHoldToStart then
-                                                spot.dot.Size = UDim2.new(0, 68, 0, 26)
-                                                spot.label.Text = spot.numStr .. " | هولد X"
+                                                spot.dot.Size = UDim2.new(0, 72, 0, baseDot)
+                                                spot.label.Text = spot.numStr .. " | Hold X"
                                             else
-                                                spot.dot.Size = UDim2.new(0, 48, 0, 26)
+                                                spot.dot.Size = UDim2.new(0, baseDot + 22, 0, baseDot)
                                                 spot.label.Text = spot.numStr .. " | X"
                                             end
                                             spot.label.TextColor3 = Color3.fromRGB(10, 15, 25)
                                         else
-                                            spot.dot.Size = UDim2.new(0, 26, 0, 26)
+                                            spot.dot.Size = UDim2.new(0, baseDot, 0, baseDot)
                                             spot.label.Text = spot.numStr
                                             spot.label.TextColor3 = Color3.fromRGB(255, 255, 255)
                                         end
@@ -3216,10 +3306,15 @@ local success, err = pcall(function()
                             local standPos = anchorPos + standOffset
                             local numStr = tostring(motion.num or i)
 
+                            local discDiameter = motion.discDiameter or 1.55
+                            local dotBaseSize = motion.dotSize or 26
+                            local showDist = motion.showDistance or MOTION_SHOW_DISTANCE
+                            local showDistSq = showDist * showDist
+
                             local disc = Instance.new("Part")
                             disc.Name = "GhostSpot_" .. numStr .. "_" .. motion.id
                             disc.Shape = Enum.PartType.Cylinder
-                            disc.Size = Vector3.new(0.14, 1.55, 1.55)
+                            disc.Size = Vector3.new(0.14, discDiameter, discDiameter)
                             disc.CFrame = CFrame.new(standPos + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90))
                             disc.Anchored = true
                             disc.CanCollide = false
@@ -3237,14 +3332,14 @@ local success, err = pcall(function()
                             bb.Size = UDim2.new(0, 74, 0, 34)
                             bb.StudsOffset = Vector3.new(0, 0.9, 0)
                             bb.AlwaysOnTop = true
-                            bb.MaxDistance = 14
+                            bb.MaxDistance = math.max(14, showDist + 10)
                             bb.LightInfluence = 0
                             bb.Active = false
                             bb.Enabled = false
                             bb.Parent = MotionDotsFolder
 
                             local dot = Instance.new("Frame")
-                            dot.Size = UDim2.new(0, 26, 0, 26)
+                            dot.Size = UDim2.new(0, dotBaseSize, 0, dotBaseSize)
                             dot.Position = UDim2.new(0.5, 0, 0.5, 0)
                             dot.AnchorPoint = Vector2.new(0.5, 0.5)
                             dot.BackgroundColor3 = MOTION_COLOR_RED
@@ -3272,9 +3367,13 @@ local success, err = pcall(function()
                                 mapDelta = mapDelta,
                                 standPos = standPos,
                                 standRadSq = motion.standRadiusXZ * motion.standRadiusXZ,
+                                showDistSq = showDistSq,
+                                showDyMin = motion.showDyMin or -4.5,
+                                showDyMax = motion.showDyMax or 8.0,
                                 discPart = disc,
                                 bb = bb,
                                 dot = dot,
+                                dotBaseSize = dotBaseSize,
                                 label = dotText,
                                 isVisible = false,
                                 isOnSpot = false
@@ -3905,8 +4004,7 @@ local success, err = pcall(function()
 
             local HomesteadMotionsCard = CreateToggleCard(
                 ContentFrame_Scripts,
-                "حركات Homestead (1-20 | بدون 13) [X]",
-                "يشغّل الـ 19 حركة المسجلة مرقّمة بدبل جامب اللعبة والسكربت وتحريك كاميرا طبيعي — X تشغيل/إلغاء.",
+                "Homestead Motions [X]",
                 function(state)
                     homesteadMotionsEnabled = state
                     if state then
@@ -3920,13 +4018,13 @@ local success, err = pcall(function()
                 76
             )
 
-            -- زر (اختفاء / ظهور) داخل نفس المربع لإخفاء الدوائر مع بقاء زر X شغال في أماكنها
+            -- زر (Hide / Show) داخل نفس البطاقة لإخفاء الدوائر مع بقاء X شغال
             local HideCirclesBtn = Instance.new("TextButton")
             HideCirclesBtn.Name = "HideCirclesBtn"
-            HideCirclesBtn.Size = UDim2.new(0, 68, 0, 24)
-            HideCirclesBtn.Position = UDim2.new(0, 108, 0.5, -12)
+            HideCirclesBtn.Size = UDim2.new(0, 66, 0, 22)
+            HideCirclesBtn.Position = UDim2.new(1, -174, 0.5, -11)
             HideCirclesBtn.BackgroundColor3 = Color3.fromRGB(24, 38, 66)
-            HideCirclesBtn.Text = "اختفاء"
+            HideCirclesBtn.Text = "Hide"
             HideCirclesBtn.TextColor3 = accentColor
             HideCirclesBtn.Font = Enum.Font.GothamBold
             HideCirclesBtn.TextSize = 11
@@ -3958,14 +4056,14 @@ local success, err = pcall(function()
             HideCirclesBtn.MouseButton1Click:Connect(function()
                 hideMotionCircles = not hideMotionCircles
                 if hideMotionCircles then
-                    HideCirclesBtn.Text = "ظهور"
+                    HideCirclesBtn.Text = "Show"
                     pcall(function()
                         TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(62, 46, 18), TextColor3 = goldColor}):Play()
                         TS:Create(HideCirclesStroke, tweenInfoFast, {Color = goldColor}):Play()
                     end)
                     ApplyMotionCirclesVisibility()
                 else
-                    HideCirclesBtn.Text = "اختفاء"
+                    HideCirclesBtn.Text = "Hide"
                     pcall(function()
                         TS:Create(HideCirclesBtn, tweenInfoFast, {BackgroundColor3 = Color3.fromRGB(24, 38, 66), TextColor3 = accentColor}):Play()
                         TS:Create(HideCirclesStroke, tweenInfoFast, {Color = accentColor}):Play()
@@ -3977,20 +4075,7 @@ local success, err = pcall(function()
         end)()
 
         -- =========================================================
-        -- [ إخفاء صوت النط Silent Jump V4 (خارجي عبر Pastebin) ]
-        -- =========================================================
-        local ToggleSilentJumpModule = BindRemoteToggle("GhostSilentJumpAPI", REMOTE_URLS.SilentJump)
-        CreateToggleCard(
-            ContentFrame_Scripts,
-            "إخفاء صوت النط (FTF)",
-            "يخفي صوت النط عن الكل في السيرفر بأنيميشن مطابق 100% للطبيعي — اضغط U للتشغيل/الإيقاف.",
-            ToggleSilentJumpModule,
-            Enum.KeyCode.U
-        )
-
-
-        -- =========================================================
-        -- [ نظام الأبواب الشفافة لماب Homestead (شفافية مثل اللوكر عند الاقتراب) ]
+        -- [ نظام الأبواب الشفافة لماب Homestead (شفاف وهو مقفول فقط، وطبيعي وهو مفتوح) ]
         -- =========================================================
         local CleanupTransparentDoors = (function()
             local DOOR_TARGET_ALPHA = 0.72
@@ -4002,7 +4087,7 @@ local success, err = pcall(function()
             local DOOR_FADE_SPEED = 5.5
 
             local transparentDoorsEnabled = false
-            local trackedDoors = {} -- [doorModel] = { anchors, parts, decals, near, curAlpha, targetAlpha, conn }
+            local trackedDoors = {}
             local doorScanToken = 0
             local doorMonitorToken = 0
             local doorAddedConn = nil
@@ -4036,6 +4121,18 @@ local success, err = pcall(function()
                     end
                 end
                 return nil
+            end
+
+            local function GetWideAxisXZ(part)
+                if not part or not part.Parent then return nil end
+                local s = part.Size
+                local maxH = math.max(s.X, s.Z)
+                local minH = math.min(s.X, s.Z)
+                if maxH < 0.05 or maxH < minH * 1.4 then return nil end
+                local raw = (s.X >= s.Z) and part.CFrame.RightVector or part.CFrame.LookVector
+                local flat = Vector3.new(raw.X, 0, raw.Z)
+                if flat.Magnitude < 0.01 then return nil end
+                return flat.Unit
             end
 
             local function ApplyDoorAlpha(entry, alpha)
@@ -4095,6 +4192,106 @@ local success, err = pcall(function()
                 end)
             end
 
+            local function IsDoorOpen(entry)
+                -- 1) فحص قيم Open / IsOpen / Opened المباشرة والـ Attributes
+                for i = 1, #entry.openValues do
+                    local bv = entry.openValues[i]
+                    if bv and bv.Parent and bv.Value == true then
+                        return true
+                    end
+                end
+                if entry.model and entry.model.Parent then
+                    if entry.model:GetAttribute("Open") == true
+                        or entry.model:GetAttribute("IsOpen") == true
+                        or entry.model:GetAttribute("Opened") == true then
+                        return true
+                    end
+                end
+
+                -- 2) فحص ActionProgress (للأبواب العادية > 0.05 وللإكزيت >= 0.98)
+                local progThreshold = entry.isExitDoor and 0.98 or 0.05
+                for i = 1, #entry.progressValues do
+                    local nv = entry.progressValues[i]
+                    if nv and nv.Parent and nv.Value >= progThreshold then
+                        return true
+                    end
+                end
+
+                -- 3) فحص زاوية المفصلة (HingeConstraint)
+                for i = 1, #entry.hingeConstraints do
+                    local hc = entry.hingeConstraints[i]
+                    if hc and hc.Parent then
+                        if math.abs(hc.CurrentAngle) > 12 or math.abs(hc.TargetAngle) > 12 then
+                            return true
+                        end
+                    end
+                end
+
+                -- 4) فحص CanCollide لألواح الباب (DoorBoard) + حركة/دوران الباب الفعلي
+                if #entry.boards > 0 then
+                    local anyCollidableBoard = false
+                    for i = 1, #entry.boards do
+                        local b = entry.boards[i]
+                        if b and b.Parent then
+                            if b.CanCollide then
+                                anyCollidableBoard = true
+                            end
+
+                            -- للأبواب اللي بتترفع لفوق (مثل ExitDoor)
+                            if entry.isExitDoor and entry.boardInitY[i] then
+                                if (b.Position.Y - entry.boardInitY[i]) >= 1.8 then
+                                    return true
+                                end
+                            end
+
+                            -- مقارنة اتجاه لوح الباب بمحور إطار الباب الثابت (يكشف الأبواب المفتوحة حتى لو كانت مفتوحة قبل تشغيل الزر)
+                            if entry.frameAxis then
+                                local bAxis = GetWideAxisXZ(b)
+                                if bAxis and math.abs(bAxis:Dot(entry.frameAxis)) < 0.82 then
+                                    return true
+                                end
+                            elseif entry.boardHinge[i] and entry.triggerCenter then
+                                local h = entry.boardHinge[i]
+                                if h and h.Parent then
+                                    local vRef = Vector3.new(entry.triggerCenter.X - h.Position.X, 0, entry.triggerCenter.Z - h.Position.Z)
+                                    local vCur = Vector3.new(b.Position.X - h.Position.X, 0, b.Position.Z - h.Position.Z)
+                                    if vRef.Magnitude >= 1.0 and vCur.Magnitude >= 0.8 then
+                                        if vRef.Unit:Dot(vCur.Unit) < 0.82 then
+                                            return true
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    if not anyCollidableBoard then
+                        return true
+                    end
+                end
+
+                return false
+            end
+
+            local function RefreshDoorTransparency(entry)
+                if not transparentDoorsEnabled or not entry then return end
+                local shouldTrans = entry.near and (not IsDoorOpen(entry))
+                if shouldTrans ~= entry.isTrans then
+                    entry.isTrans = shouldTrans
+                    entry.targetAlpha = shouldTrans and DOOR_TARGET_ALPHA or 0
+                    EnsureFadeLoop()
+                end
+            end
+
+            local function DisconnectEntryConns(entry)
+                if entry and entry.conns then
+                    for i = #entry.conns, 1, -1 do
+                        local c = entry.conns[i]
+                        entry.conns[i] = nil
+                        if c then pcall(function() c:Disconnect() end) end
+                    end
+                end
+            end
+
             local function ClearTrackedDoors()
                 doorScanToken = doorScanToken + 1
                 doorMonitorToken = doorMonitorToken + 1
@@ -4105,9 +4302,7 @@ local success, err = pcall(function()
                 end
                 for model, entry in pairs(trackedDoors) do
                     ApplyDoorAlpha(entry, 0)
-                    if entry.conn then
-                        pcall(function() entry.conn:Disconnect() end)
-                    end
+                    DisconnectEntryConns(entry)
                     trackedDoors[model] = nil
                 end
             end
@@ -4140,14 +4335,62 @@ local success, err = pcall(function()
                 if doorModel:FindFirstChildOfClass("Humanoid") then return end
 
                 local anchors = {}
+                local triggers = {}
+                local boards = {}
+                local hinges = {}
+                local hingeConstraints = {}
+                local openValues = {}
+                local progressValues = {}
+                local staticParts = {}
                 local parts = {}
                 local decals = {}
+                local isExitDoor = false
+
+                -- تحديد النماذج الفرعية المتحركة (التي تحتوي على DoorBoard) لاستبعادها من حساب إطار الباب الثابت
+                local movingSubModels = {}
+                for _, d in ipairs(doorModel:GetDescendants()) do
+                    if d:IsA("BasePart") and d.Name == "DoorBoard" then
+                        if d.Parent and d.Parent ~= doorModel and d.Parent:IsA("Model") then
+                            movingSubModels[d.Parent] = true
+                        end
+                    end
+                end
+
+                local function isInsideMovingModel(inst)
+                    local cur = inst.Parent
+                    while cur and cur ~= doorModel do
+                        if movingSubModels[cur] then return true end
+                        cur = cur.Parent
+                    end
+                    return false
+                end
 
                 for _, d in ipairs(doorModel:GetDescendants()) do
                     if d:IsA("BasePart") and not d:IsA("Terrain") then
                         local dn = d.Name
+                        local dnLower = dn:lower()
                         if dn == "DoorTrigger" or dn == "ExitDoorTrigger" or dn == "DoorBoard" then
                             table.insert(anchors, d)
+                        end
+                        if dn == "ExitDoorTrigger" then
+                            isExitDoor = true
+                        end
+                        if dn == "DoorTrigger" or dn == "ExitDoorTrigger" then
+                            table.insert(triggers, d)
+                        end
+                        if dn == "DoorBoard" then
+                            table.insert(boards, d)
+                        end
+                        if string.find(dnLower, "hinge", 1, true) or string.find(dnLower, "pivot", 1, true) then
+                            table.insert(hinges, d)
+                        elseif dn ~= "DoorTrigger" and dn ~= "ExitDoorTrigger" and dn ~= "DoorBoard"
+                            and not isInsideMovingModel(d)
+                            and not string.find(dnLower, "knob", 1, true)
+                            and not string.find(dnLower, "handle", 1, true)
+                            and not string.find(dnLower, "board", 1, true)
+                            and not string.find(dnLower, "glass", 1, true)
+                            and not string.find(dnLower, "window", 1, true) then
+                            table.insert(staticParts, d)
                         end
                         if dn ~= "DoorTrigger" and dn ~= "ExitDoorTrigger" and d.Transparency < 0.99 then
                             table.insert(parts, d)
@@ -4155,6 +4398,18 @@ local success, err = pcall(function()
                     elseif d:IsA("Decal") or d:IsA("Texture") then
                         if d.Transparency < 0.99 then
                             table.insert(decals, { obj = d, orig = d.Transparency })
+                        end
+                    elseif d:IsA("HingeConstraint") then
+                        table.insert(hingeConstraints, d)
+                    elseif d:IsA("BoolValue") then
+                        local bn = d.Name:lower()
+                        if bn == "open" or bn == "isopen" or bn == "opened" or bn == "dooropen" then
+                            table.insert(openValues, d)
+                        end
+                    elseif d:IsA("NumberValue") or d:IsA("IntValue") then
+                        local nn = d.Name:lower()
+                        if nn == "actionprogress" or nn == "openprogress" or nn == "doorprogress" then
+                            table.insert(progressValues, d)
                         end
                     end
                 end
@@ -4164,25 +4419,139 @@ local success, err = pcall(function()
                     anchors[1] = parts[1]
                 end
 
+                -- حساب مركز الـ DoorTrigger
+                local triggerCenter = nil
+                if #triggers > 0 then
+                    local sum = Vector3.zero
+                    for i = 1, #triggers do
+                        sum = sum + triggers[i].Position
+                    end
+                    triggerCenter = sum / #triggers
+                end
+
+                -- حساب محور إطار الباب الثابت (frameAxis) بدون الاعتماد على حالة الباب وقت التفعيل
+                local frameAxis = nil
+                if #hinges >= 2 then
+                    local hDiff = Vector3.new(hinges[2].Position.X - hinges[1].Position.X, 0, hinges[2].Position.Z - hinges[1].Position.Z)
+                    if hDiff.Magnitude >= 2.0 then
+                        frameAxis = hDiff.Unit
+                    end
+                end
+
+                if not frameAxis and #staticParts > 0 then
+                    local bestLen = 0
+                    local bestAxis = nil
+                    for i = 1, #staticParts do
+                        local sp = staticParts[i]
+                        local s = sp.Size
+                        local maxH = math.max(s.X, s.Z)
+                        local minH = math.min(s.X, s.Z)
+                        if maxH >= 2.8 and maxH >= minH * 2.0 and s.Y <= 1.6 and maxH > bestLen then
+                            local ax = GetWideAxisXZ(sp)
+                            if ax then
+                                bestLen = maxH
+                                bestAxis = ax
+                            end
+                        end
+                    end
+                    if bestAxis then
+                        frameAxis = bestAxis
+                    end
+                end
+
+                if not frameAxis and #staticParts >= 2 then
+                    local posts = {}
+                    for i = 1, #staticParts do
+                        local sp = staticParts[i]
+                        local s = sp.Size
+                        if s.Y >= 4.0 and math.max(s.X, s.Z) <= 1.6 then
+                            table.insert(posts, sp)
+                        end
+                    end
+                    if #posts >= 2 then
+                        local bestDist = 0
+                        local bestDiff = nil
+                        for i = 1, #posts - 1 do
+                            for j = i + 1, #posts do
+                                local diff = Vector3.new(posts[j].Position.X - posts[i].Position.X, 0, posts[j].Position.Z - posts[i].Position.Z)
+                                local dist = diff.Magnitude
+                                if dist >= 2.5 and dist <= 12.0 and dist > bestDist then
+                                    bestDist = dist
+                                    bestDiff = diff
+                                end
+                            end
+                        end
+                        if bestDiff then
+                            frameAxis = bestDiff.Unit
+                        end
+                    end
+                end
+
+                -- ربط كل DoorBoard بأقرب مفصلة وارتفاعه الابتدائي
+                local boardInitY = {}
+                local boardHinge = {}
+                for i = 1, #boards do
+                    local b = boards[i]
+                    boardInitY[i] = b.Position.Y
+                    local bestH, bestD = nil, math.huge
+                    for j = 1, #hinges do
+                        local d = (hinges[j].Position - b.Position).Magnitude
+                        if d < bestD then
+                            bestD = d
+                            bestH = hinges[j]
+                        end
+                    end
+                    boardHinge[i] = bestH
+                end
+
                 local entry = {
+                    model = doorModel,
                     anchors = anchors,
+                    boards = boards,
+                    boardInitY = boardInitY,
+                    boardHinge = boardHinge,
+                    hingeConstraints = hingeConstraints,
+                    openValues = openValues,
+                    progressValues = progressValues,
+                    frameAxis = frameAxis,
+                    triggerCenter = triggerCenter,
+                    isExitDoor = isExitDoor,
                     parts = parts,
                     decals = decals,
                     near = false,
+                    isTrans = false,
                     curAlpha = 0,
                     targetAlpha = 0,
-                    conn = nil
+                    conns = {}
                 }
 
-                entry.conn = doorModel.AncestryChanged:Connect(function(_, parent)
+                for i = 1, #boards do
+                    table.insert(entry.conns, boards[i]:GetPropertyChangedSignal("CanCollide"):Connect(function()
+                        RefreshDoorTransparency(entry)
+                    end))
+                end
+
+                for i = 1, #openValues do
+                    table.insert(entry.conns, openValues[i].Changed:Connect(function()
+                        RefreshDoorTransparency(entry)
+                    end))
+                end
+
+                for i = 1, #progressValues do
+                    table.insert(entry.conns, progressValues[i].Changed:Connect(function()
+                        RefreshDoorTransparency(entry)
+                    end))
+                end
+
+                table.insert(entry.conns, doorModel.AncestryChanged:Connect(function(_, parent)
                     if not parent then
                         local e = trackedDoors[doorModel]
                         if e then
-                            if e.conn then pcall(function() e.conn:Disconnect() end) end
+                            DisconnectEntryConns(e)
                             trackedDoors[doorModel] = nil
                         end
                     end
-                end)
+                end))
 
                 trackedDoors[doorModel] = entry
             end
@@ -4217,16 +4586,19 @@ local success, err = pcall(function()
                                     end
                                 end
 
-                                if isNearNow ~= entry.near then
-                                    entry.near = isNearNow
-                                    entry.targetAlpha = isNearNow and DOOR_TARGET_ALPHA or 0
+                                entry.near = isNearNow
+                                local shouldTrans = isNearNow and (not IsDoorOpen(entry))
+                                if shouldTrans ~= entry.isTrans then
+                                    entry.isTrans = shouldTrans
+                                    entry.targetAlpha = shouldTrans and DOOR_TARGET_ALPHA or 0
                                     needFade = true
                                 end
                             end
                         else
                             for _, entry in pairs(trackedDoors) do
-                                if entry.near then
-                                    entry.near = false
+                                entry.near = false
+                                if entry.isTrans then
+                                    entry.isTrans = false
                                     entry.targetAlpha = 0
                                     needFade = true
                                 end
@@ -4310,8 +4682,7 @@ local success, err = pcall(function()
 
             CreateToggleCard(
                 ContentFrame_Scripts,
-                "الأبواب الشفافة",
-                "عند الاقتراب من أي باب في ماب Homestead يصبح شفافاً مثل اللوكر للرؤية خلفه بوضوح.",
+                "Transparent Doors",
                 function(state)
                     transparentDoorsEnabled = state and true or false
                     if transparentDoorsEnabled then
@@ -4327,9 +4698,9 @@ local success, err = pcall(function()
                 ClearTrackedDoors()
             end
         end)()
-        local function CreateScriptButton(parent, text, scriptUrl, layoutOrder, descText)
+        local function CreateScriptButton(parent, text, scriptUrl, layoutOrder)
             local Btn = Instance.new("TextButton")
-            Btn.Size = UDim2.new(1, 0, 0, descText and 56 or 48)
+            Btn.Size = UDim2.new(1, 0, 0, 46)
             Btn.BackgroundColor3 = elementColor
             Btn.Text = ""
             Btn.AutoButtonColor = false
@@ -4346,44 +4717,30 @@ local success, err = pcall(function()
             Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             Stroke.Parent = Btn
 
-            -- شريط جانبي مضيء يميز السكربتات الأساسية في الأعلى
-            local RightAccent = Instance.new("Frame")
-            RightAccent.Size = UDim2.new(0, 3, 0.56, 0)
-            RightAccent.Position = UDim2.new(1, -5, 0.22, 0)
-            RightAccent.BackgroundColor3 = accentColor
-            RightAccent.BorderSizePixel = 0
-            RightAccent.Parent = Btn
-            Instance.new("UICorner", RightAccent).CornerRadius = UDim.new(1, 0)
+            local LeftAccent = Instance.new("Frame")
+            LeftAccent.Size = UDim2.new(0, 3, 0.56, 0)
+            LeftAccent.Position = UDim2.new(0, 2, 0.22, 0)
+            LeftAccent.BackgroundColor3 = accentColor
+            LeftAccent.BorderSizePixel = 0
+            LeftAccent.Parent = Btn
+            Instance.new("UICorner", LeftAccent).CornerRadius = UDim.new(1, 0)
 
             local TitleLbl = Instance.new("TextLabel")
-            TitleLbl.Size = UDim2.new(1, -118, 0, descText and 22 or 48)
-            TitleLbl.Position = UDim2.new(0, 102, 0, descText and 7 or 0)
+            TitleLbl.Size = UDim2.new(1, -116, 1, 0)
+            TitleLbl.Position = UDim2.new(0, 16, 0, 0)
             TitleLbl.BackgroundTransparency = 1
             TitleLbl.Text = text
             TitleLbl.TextColor3 = textColor
             TitleLbl.Font = Enum.Font.GothamBold
             TitleLbl.TextSize = 14
-            TitleLbl.TextXAlignment = Enum.TextXAlignment.Right
+            TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
             TitleLbl.Parent = Btn
 
-            if descText then
-                local SubLbl = Instance.new("TextLabel")
-                SubLbl.Size = UDim2.new(1, -118, 0, 20)
-                SubLbl.Position = UDim2.new(0, 102, 0, 30)
-                SubLbl.BackgroundTransparency = 1
-                SubLbl.Text = descText
-                SubLbl.TextColor3 = subTextColor
-                SubLbl.Font = Enum.Font.Gotham
-                SubLbl.TextSize = 10
-                SubLbl.TextXAlignment = Enum.TextXAlignment.Right
-                SubLbl.Parent = Btn
-            end
-
             local RunPill = Instance.new("TextLabel")
-            RunPill.Size = UDim2.new(0, 76, 0, 28)
-            RunPill.Position = UDim2.new(0, 14, 0.5, -14)
+            RunPill.Size = UDim2.new(0, 74, 0, 26)
+            RunPill.Position = UDim2.new(1, -88, 0.5, -13)
             RunPill.BackgroundColor3 = Color3.fromRGB(16, 46, 78)
-            RunPill.Text = "تشغيل ◀"
+            RunPill.Text = "Run ▶"
             RunPill.TextColor3 = accentColor
             RunPill.Font = Enum.Font.GothamBold
             RunPill.TextSize = 11
@@ -4409,8 +4766,10 @@ local success, err = pcall(function()
                 end)
             end)
 
-            local baseHeight = descText and 56 or 48
+            local isRunningBtn = false
+            local baseHeight = 46
             Btn.MouseButton1Click:Connect(function()
+                if isRunningBtn then return end
                 pcall(function()
                     local pulse = TS:Create(Btn, TweenInfo.new(0.08, Enum.EasingStyle.Linear), {Size = UDim2.new(0.985, 0, 0, baseHeight - 2)})
                     local pulseBack = TS:Create(Btn, TweenInfo.new(0.08, Enum.EasingStyle.Linear), {Size = UDim2.new(1, 0, 0, baseHeight)})
@@ -4422,10 +4781,10 @@ local success, err = pcall(function()
                 if scriptUrl == "BUILTIN_AIMBOT" then
                     LaunchAimbotGUI()
                 else
-                    local originalText = TitleLbl.Text
-                    TitleLbl.Text = "جاري التحميل..."
+                    isRunningBtn = true
+                    TitleLbl.Text = "Loading..."
                     TitleLbl.TextColor3 = goldColor
-                    
+
                     task.spawn(function()
                         local okRun, _ = pcall(function()
                             if scriptUrl:match("^https?://") then
@@ -4434,26 +4793,26 @@ local success, err = pcall(function()
                                 loadstring(scriptUrl)()
                             end
                         end)
-                        
+
                         if okRun then
-                            TitleLbl.Text = "تم التشغيل بنجاح!"
+                            TitleLbl.Text = "Loaded!"
                             TitleLbl.TextColor3 = onColor
                         else
-                            TitleLbl.Text = "فشل! (الإكسكيوتر لا يدعمه)"
+                            TitleLbl.Text = "Failed!"
                             TitleLbl.TextColor3 = offColor
                         end
-                        task.wait(2.5) 
-                        TitleLbl.Text = originalText
+                        task.wait(2.0)
+                        TitleLbl.Text = text
                         TitleLbl.TextColor3 = textColor
+                        isRunningBtn = false
                     end)
                 end
             end)
             return Btn
         end
 
-        -- السكربتات الأساسية في أعلى القائمة (LayoutOrder 2 و 3 قبل كل الخيارات)
-        CreateScriptButton(ContentFrame_Scripts, "ايمبوت", REMOTE_URLS.Aimbot, 2, "فتح واجهة الايمبوت والـ ESP و FPS Boost")
-        CreateScriptButton(ContentFrame_Scripts, "سكربت ftf", "https://pastebin.com/raw/CBMWdfqW", 3, "تشغيل سكربت Flee The Facility")
+        CreateScriptButton(ContentFrame_Scripts, "Aimbot", REMOTE_URLS.Aimbot, 2)
+        CreateScriptButton(ContentFrame_Scripts, "FTF Script", "https://pastebin.com/raw/CBMWdfqW", 3)
 
         -- =========================================================
         -- نظام التحكم في الماوس وظهور الواجهة
@@ -4608,5 +4967,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V25.6 Loaded Successfully (19 Motions | #9 Beast-Only | #4,#5,#12 Survivor Script DJ | Transparent Doors)!")
+    print("Ghost Hub V25.9 Loaded Successfully (21 Motions | #9,#21,#22 Beast-Only | #17 Beast No-X-Cancel | #21,#22 Far Show | Transparent Closed Doors)!")
 end
