@@ -14,6 +14,7 @@ local success, err = pcall(function()
     end
     if _G.GhostHomesteadMergedCleanup then pcall(_G.GhostHomesteadMergedCleanup) end
     if _G.GhostHomesteadStandaloneCleanup then pcall(_G.GhostHomesteadStandaloneCleanup) end
+    if _G.GhostHattabToolsCleanup then pcall(_G.GhostHattabToolsCleanup) end
 
     local GlobalConnections = {}
     local Player = game.Players.LocalPlayer
@@ -68,81 +69,6 @@ local success, err = pcall(function()
         local tweenInfoSmooth = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         local tweenInfoClose = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-        -- ==========================================
-        -- [ نظام فلترة وإخفاء شجر Homestead المحسن بدون لاج ]
-        -- ==========================================
-        local OriginalLeaves = {}
-        local treeLeavesLoop = nil
-        local mapChangeConn = nil
-        local HideHomesteadLeaves = false
-        local WorkspaceScanned = false
-        local ScannedMapRef = nil
-        local leafScanToken = 0
-
-        local function isCharacterPart(part)
-            local p = part.Parent
-            for _ = 1, 4 do
-                if not p or p == workspace then break end
-                if p:FindFirstChildOfClass("Humanoid") then return true end
-                p = p.Parent
-            end
-            return false
-        end
-
-        local function isTouchingBarnBrick(part)
-            local ok, nearby = pcall(function()
-                local params = OverlapParams.new()
-                params.FilterType = Enum.RaycastFilterType.Exclude
-                params.FilterDescendantsInstances = {part}
-                return workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.new(3, 2, 3), params)
-            end)
-            if not ok or not nearby then return false end
-
-            for _, other in ipairs(nearby) do
-                if other:IsA("BasePart") and not other:IsA("Terrain") and other.Transparency < 1 then
-                    if other.Material == Enum.Material.Brick then
-                        return true
-                    end
-                end
-            end
-            return false
-        end
-
-        local function checkAndCacheLeaf(v)
-            if not v:IsA("BasePart") or v:IsA("Terrain") then return false end
-            if v.Transparency >= 1 then return false end
-            if isCharacterPart(v) then return false end
-
-            local lname = v.Name:lower()
-            if string.find(lname, "hay", 1, true) then return false end
-
-            -- فحص اللون الأخضر الحقيقي فقط (يستثني بالات القش الصفراء في البارن)
-            local c = v.Color
-            local isRealGreen = (c.G > c.R * 1.1 and c.G > c.B * 1.05)
-            local isLeafName = (string.match(lname, "leaf") or string.match(lname, "leav")) ~= nil
-
-            if not isRealGreen and not isLeafName then return false end
-
-            local bottomY = v.Position.Y - (v.Size.Y / 2)
-
-            if bottomY > 12 then
-                -- استثناء العشب الملاصق لحائط الطوب في البراون
-                if isTouchingBarnBrick(v) then
-                    return false
-                end
-
-                if not OriginalLeaves[v] then
-                    OriginalLeaves[v] = {
-                        Transparency = v.Transparency,
-                        CanCollide = v.CanCollide
-                    }
-                end
-                return true
-            end
-
-            return false
-        end
-
         local function GetActiveMapRoot()
             local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
             if currentMapVal and currentMapVal:IsA("ObjectValue") and currentMapVal.Value and currentMapVal.Value:IsDescendantOf(workspace) then
@@ -151,140 +77,76 @@ local success, err = pcall(function()
             return workspace
         end
 
-        local function RestoreLeaves(clearCache)
-            leafScanToken = leafScanToken + 1
-            local myToken = leafScanToken
-            HideHomesteadLeaves = false
+        local REMOTE_TOOLS_URL = "https://pastebin.com/raw/BiGZ6Suf"
+        local hubAlive = true
+        local RemoteModuleCleanups = {}
 
-            if treeLeavesLoop then
-                pcall(function() treeLeavesLoop:Disconnect() end)
-                treeLeavesLoop = nil
-            end
-            if clearCache and mapChangeConn then
-                pcall(function() mapChangeConn:Disconnect() end)
-                mapChangeConn = nil
+        local function BindRemoteMultiToggle(globalKey, url)
+            local desiredStates = {}
+            local isLoading = false
+
+            local function getApi()
+                local api = _G[globalKey]
+                if type(api) == "table" then
+                    return api
+                end
+                return nil
             end
 
-            local restoredCount = 0
-            for obj, data in pairs(OriginalLeaves) do
-                if not clearCache and (HideHomesteadLeaves or leafScanToken ~= myToken) then
-                    return
-                end
-                if obj and obj.Parent then
-                    pcall(function()
-                        obj.Transparency = data.Transparency
-                        if data.CanCollide ~= nil then
-                            obj.CanCollide = data.CanCollide
-                        end
-                    end)
-                else
-                    OriginalLeaves[obj] = nil
-                end
-                restoredCount = restoredCount + 1
-                if not clearCache and restoredCount % 150 == 0 then
-                    RunService.Heartbeat:Wait()
+            local function applyMethod(api, methodName, state)
+                if api and type(api[methodName]) == "function" then
+                    pcall(api[methodName], state)
                 end
             end
 
-            if clearCache then
-                OriginalLeaves = {}
-                WorkspaceScanned = false
-                ScannedMapRef = nil
-            end
-        end
-
-        local function StartHideLeavesScan()
-            leafScanToken = leafScanToken + 1
-            local myToken = leafScanToken
-            local activeRoot = GetActiveMapRoot()
-
-            if ScannedMapRef ~= activeRoot then
-                OriginalLeaves = {}
-                WorkspaceScanned = false
-                ScannedMapRef = activeRoot
-            end
-
-            task.spawn(function()
-                if not WorkspaceScanned then
-                    local descendants = activeRoot:GetDescendants()
-                    local count = 0
-
-                    for i = 1, #descendants do
-                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
-                        local v = descendants[i]
-                        if v:IsA("BasePart") then
-                            pcall(function()
-                                if checkAndCacheLeaf(v) and HideHomesteadLeaves then
-                                    v.Transparency = 1
-                                    v.CanCollide = false
-                                end
-                            end)
-                            count = count + 1
-                            if count % 120 == 0 then
-                                RunService.Heartbeat:Wait()
-                            end
-                        elseif i % 250 == 0 then
-                            RunService.Heartbeat:Wait()
-                        end
-                    end
-
-                    if HideHomesteadLeaves and leafScanToken == myToken then
-                        WorkspaceScanned = true
-                    end
-                else
-                    local applied = 0
-                    for obj, _ in pairs(OriginalLeaves) do
-                        if not HideHomesteadLeaves or leafScanToken ~= myToken then return end
-                        if obj and obj.Parent then
-                            pcall(function()
-                                obj.Transparency = 1
-                                obj.CanCollide = false
-                            end)
-                        else
-                            OriginalLeaves[obj] = nil
-                        end
-                        applied = applied + 1
-                        if applied % 150 == 0 then
-                            RunService.Heartbeat:Wait()
-                        end
-                    end
+            table.insert(RemoteModuleCleanups, function()
+                for k in pairs(desiredStates) do
+                    desiredStates[k] = false
+                end
+                local api = getApi()
+                if api and type(api.Cleanup) == "function" then
+                    pcall(api.Cleanup)
                 end
             end)
 
-            if not treeLeavesLoop then
-                treeLeavesLoop = activeRoot.DescendantAdded:Connect(function(v)
-                    if not HideHomesteadLeaves then return end
-                    if v:IsA("BasePart") then
-                        task.defer(function()
-                            if not HideHomesteadLeaves or not v or not v.Parent then return end
-                            pcall(function()
-                                if HideHomesteadLeaves and checkAndCacheLeaf(v) then
-                                    v.Transparency = 1
-                                    v.CanCollide = false
-                                end
-                            end)
-                        end)
-                    end
-                end)
-            end
+            return function(methodName)
+                desiredStates[methodName] = false
+                return function(state)
+                    local boolState = state and true or false
+                    desiredStates[methodName] = boolState
 
-            if not mapChangeConn then
-                local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
-                if currentMapVal and currentMapVal:IsA("ObjectValue") then
-                    mapChangeConn = currentMapVal.Changed:Connect(function()
-                        OriginalLeaves = {}
-                        WorkspaceScanned = false
-                        ScannedMapRef = nil
-                        if treeLeavesLoop then
-                            pcall(function() treeLeavesLoop:Disconnect() end)
-                            treeLeavesLoop = nil
-                        end
-                        if HideHomesteadLeaves then
-                            task.delay(0.5, function()
-                                if HideHomesteadLeaves then
-                                    StartHideLeavesScan()
+                    local api = getApi()
+                    if api then
+                        applyMethod(api, methodName, boolState)
+                        return
+                    end
+
+                    if not boolState or isLoading then return end
+                    isLoading = true
+
+                    task.spawn(function()
+                        local okLoad, res = pcall(function()
+                            return loadstring(game:HttpGet(url))()
+                        end)
+                        isLoading = false
+                        if okLoad then
+                            if type(res) == "table" and not _G[globalKey] then
+                                _G[globalKey] = res
+                            end
+                            local loadedApi = getApi()
+                            if loadedApi then
+                                if not hubAlive then
+                                    if type(loadedApi.Cleanup) == "function" then
+                                        pcall(loadedApi.Cleanup)
+                                    end
+                                else
+                                    for mName, mState in pairs(desiredStates) do
+                                        if mState then
+                                            applyMethod(loadedApi, mName, true)
+                                        end
+                                    end
                                 end
-                            end)
+                            end
                         end
                     end)
                 end
@@ -303,6 +165,7 @@ local success, err = pcall(function()
         MainFrame.ClipsDescendants = true
         MainFrame.Visible = false
         MainFrame.Parent = ScreenGui
+        _G.GhostHubMainFrame = MainFrame
 
         local MainGradient = Instance.new("UIGradient")
         MainGradient.Rotation = 135
@@ -3446,599 +3309,33 @@ local success, err = pcall(function()
 
         CreateSectionHeader(ContentFrame_Hattab, "الخيارات والأدوات السريعة (ON / OFF)")
 
+        local BindHattabTool = BindRemoteMultiToggle("GhostHattabToolsAPI", REMOTE_TOOLS_URL)
+
         -- [1. سكربت الزوم الفوري (ON / OFF)]
-        local instantZoomEnabled = false
-        local isSnappingZoom = false
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الزوم الفوري", BindHattabTool("SetInstantZoom"))
 
-        local function SnapInstantZoom(direction)
-            if isSnappingZoom then return end
-            isSnappingZoom = true
+        -- [2. سكربت الهمر السريع (FTF)]
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الهمر السريع (FTF)", BindHattabTool("SetFastHammer"))
 
-            local origMin = Player.CameraMinZoomDistance
-            local origMax = Player.CameraMaxZoomDistance
+        -- [3. سكربت الضغط السريع لزر E]
+        CreateToggleButton(ContentFrame_Hattab, "سكربت الضغط السريع لزر E", BindHattabTool("SetAutoE"))
 
-            if direction > 0 then
-                Player.CameraMaxZoomDistance = origMin
-            else
-                Player.CameraMinZoomDistance = origMax
-            end
-
-            RunService.RenderStepped:Wait()
-            RunService.RenderStepped:Wait()
-
-            Player.CameraMinZoomDistance = origMin
-            Player.CameraMaxZoomDistance = origMax
-            isSnappingZoom = false
-        end
-
-        local instantZoomConn = UIS.InputChanged:Connect(function(input, gameProcessed)
-            if not instantZoomEnabled or gameProcessed then return end
-            if input.UserInputType == Enum.UserInputType.MouseWheel then
-                if input.Position.Z > 0 then
-                    task.spawn(SnapInstantZoom, 1)
-                elseif input.Position.Z < 0 then
-                    task.spawn(SnapInstantZoom, -1)
-                end
-            end
-        end)
-        table.insert(GlobalConnections, instantZoomConn)
-
-        CreateToggleButton(ContentFrame_Hattab, "سكربت الزوم الفوري", function(state)
-            instantZoomEnabled = state
-        end)
-
-        -- [2. سكربت الضغط السريع للهمر في ماب FTF (ON / OFF) - سرعة ثابتة 10 بدون تعليق]
-        local HAMMER_CPS = 10
-        local HAMMER_DELAY = 1 / HAMMER_CPS
-        local autoHammerEnabled = false
-        local isHoldingHammerClick = false
-        local expectingHammerBegin = false
-        local hammerBeginId = 0
-        local hammerLoopToken = 0
-
-        local function IsMouseStillHeldForHammer()
-            local hwCheck = nil
-            if type(ismouse1pressed) == "function" then
-                local ok, res = pcall(ismouse1pressed)
-                if ok then hwCheck = res end
-            elseif type(isleftpressed) == "function" then
-                local ok, res = pcall(isleftpressed)
-                if ok then hwCheck = res end
-            end
-
-            if hwCheck == false then
-                return false
-            end
-            return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-        end
-
-        local function IsMouseOverHubUI(pos)
-            if not MainFrame or not MainFrame.Visible then return false end
-            local inset = GuiService:GetGuiInset()
-            local mx = pos.X - inset.X
-            local my = pos.Y - inset.Y
-            local absPos = MainFrame.AbsolutePosition
-            local absSize = MainFrame.AbsoluteSize
-            return mx >= absPos.X and mx <= absPos.X + absSize.X
-                and my >= absPos.Y and my <= absPos.Y + absSize.Y
-        end
-
-        local function StopHoldingHammer()
-            isHoldingHammerClick = false
-            hammerLoopToken = hammerLoopToken + 1
-        end
-
-        local function TriggerHammerSwing()
-            local char = Player.Character
-            if char then
-                local hammer = char:FindFirstChild("Hammer") or char:FindFirstChildOfClass("Tool")
-                if hammer and hammer:IsA("Tool") then
-                    pcall(function()
-                        hammer:Activate()
-                    end)
-                end
-            end
-
-            local mousePos = UIS:GetMouseLocation()
-            if not IsMouseOverHubUI(mousePos) then
-                hammerBeginId = hammerBeginId + 1
-                local thisId = hammerBeginId
-                expectingHammerBegin = true
-
-                pcall(function()
-                    VirtualInputManager:SendMouseButtonEvent(mousePos.X, mousePos.Y, 0, true, game, 0)
-                end)
-
-                task.delay(0.04, function()
-                    if hammerBeginId == thisId then
-                        expectingHammerBegin = false
-                    end
-                end)
-            end
-        end
-
-        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gameProcessed)
-            if not autoHammerEnabled or gameProcessed then return end
-            if UIS:GetFocusedTextBox() then return end
-
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                if expectingHammerBegin then
-                    expectingHammerBegin = false
-                    return
-                end
-                if IsMouseOverHubUI(UIS:GetMouseLocation()) then return end
-                if isHoldingHammerClick then return end
-
-                isHoldingHammerClick = true
-                hammerLoopToken = hammerLoopToken + 1
-                local myToken = hammerLoopToken
-
-                task.spawn(function()
-                    while autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken do
-                        task.wait(HAMMER_DELAY)
-                        if not (autoHammerEnabled and isHoldingHammerClick and hammerLoopToken == myToken) then
-                            break
-                        end
-                        if not IsMouseStillHeldForHammer() then
-                            StopHoldingHammer()
-                            break
-                        end
-                        TriggerHammerSwing()
-                    end
-                end)
-            end
-        end))
-
-        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                if isHoldingHammerClick then
-                    StopHoldingHammer()
-                end
-            end
-        end))
-
-        table.insert(GlobalConnections, RunService.RenderStepped:Connect(function()
-            if isHoldingHammerClick and not IsMouseStillHeldForHammer() then
-                StopHoldingHammer()
-            end
-        end))
-
-        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
-            if isHoldingHammerClick then
-                StopHoldingHammer()
-            end
-        end))
-
-        CreateToggleButton(ContentFrame_Hattab, "سكربت الهمر السريع (FTF)", function(state)
-            autoHammerEnabled = state
-            if not state then
-                StopHoldingHammer()
-            end
-        end)
-
-        -- [3. سكربت الضغط السريع لزر E (ON / OFF) - النسخة المطورة بدون تعليق]
-        local AUTO_E_DELAY = 0.06
-        local autoEEnabled = false
-        local isHoldingE = false
-        local isPulsingE = false
-        local pendingSyntheticEEnds = 0
-        local pendingSyntheticEBegins = 0
-        local ePulseId = 0
-        local autoELoopToken = 0
-        local eHwDetector = nil
-
-        local function DetectHardwareEKey()
-            if eHwDetector ~= nil then return end
-            local candidates = {
-                { fn = iskeypressed, arg = 0x45 },
-                { fn = iskeypressed, arg = Enum.KeyCode.E },
-                { fn = iskeydown, arg = 0x45 },
-                { fn = iskeydown, arg = Enum.KeyCode.E },
-            }
-            for _, c in ipairs(candidates) do
-                if type(c.fn) == "function" then
-                    local ok, res = pcall(c.fn, c.arg)
-                    if ok and res == true then
-                        eHwDetector = c
-                        return
-                    end
-                end
-            end
-            eHwDetector = false
-        end
-
-        local function ReadHardwareEKey()
-            if type(eHwDetector) == "table" then
-                local ok, res = pcall(eHwDetector.fn, eHwDetector.arg)
-                if ok and type(res) == "boolean" then
-                    return res
-                end
-            end
-            return nil
-        end
-
-        local function IsEKeyStillHeld()
-            if UIS:GetFocusedTextBox() then
-                return false
-            end
-            local hw = ReadHardwareEKey()
-            if hw ~= nil then
-                return hw
-            end
-            if isPulsingE then
-                return true
-            end
-            return UIS:IsKeyDown(Enum.KeyCode.E)
-        end
-
-        local function StopHoldingE(releaseVirtualKey)
-            isHoldingE = false
-            isPulsingE = false
-            autoELoopToken = autoELoopToken + 1
-            pendingSyntheticEEnds = 0
-
-            if releaseVirtualKey and UIS:IsKeyDown(Enum.KeyCode.E) then
-                pcall(function()
-                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-                end)
-            end
-        end
-
-        local function TriggerEKeyPulse()
-            ePulseId = ePulseId + 1
-            local thisPulse = ePulseId
-            isPulsingE = true
-            pendingSyntheticEEnds = pendingSyntheticEEnds + 1
-            pendingSyntheticEBegins = pendingSyntheticEBegins + 1
-
-            pcall(function()
-                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-            end)
-
-            -- لو المستخدم ساب زر E فعلاً في نفس اللحظة نوقف فوراً بدون إرسال ضغطة جديدة
-            if not autoEEnabled or not isHoldingE or ReadHardwareEKey() == false then
-                StopHoldingE(false)
-                return
-            end
-
-            pcall(function()
-                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-            end)
-
-            if pendingSyntheticEEnds <= 0 and pendingSyntheticEBegins <= 0 then
-                isPulsingE = false
-            else
-                task.delay(0.035, function()
-                    if ePulseId == thisPulse then
-                        isPulsingE = false
-                        pendingSyntheticEEnds = 0
-                        pendingSyntheticEBegins = 0
-                    end
-                end)
-            end
-        end
-
-        table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input)
-            if not autoEEnabled then return end
-            if UIS:GetFocusedTextBox() then return end
-
-            if input.KeyCode == Enum.KeyCode.E then
-                if pendingSyntheticEBegins > 0 then
-                    pendingSyntheticEBegins = pendingSyntheticEBegins - 1
-                    -- لو كان المستخدم ساب الزرار بالفعل ووصلت ضغطة وهمية متأخرة، نفك الزرار فوراً
-                    if not isHoldingE then
-                        pcall(function()
-                            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-                        end)
-                    end
-                    return
-                end
-
-                if isHoldingE then return end
-
-                DetectHardwareEKey()
-
-                isHoldingE = true
-                autoELoopToken = autoELoopToken + 1
-                local myToken = autoELoopToken
-
-                task.spawn(function()
-                    while autoEEnabled and isHoldingE and autoELoopToken == myToken do
-                        task.wait(AUTO_E_DELAY)
-                        if not (autoEEnabled and isHoldingE and autoELoopToken == myToken) then
-                            break
-                        end
-                        if not IsEKeyStillHeld() then
-                            StopHoldingE(true)
-                            break
-                        end
-                        TriggerEKeyPulse()
-                    end
-                end)
-            end
-        end))
-
-        table.insert(GlobalConnections, UIS.InputEnded:Connect(function(input)
-            if input.KeyCode == Enum.KeyCode.E then
-                if pendingSyntheticEEnds > 0 then
-                    pendingSyntheticEEnds = pendingSyntheticEEnds - 1
-                    return
-                end
-                if isHoldingE then
-                    StopHoldingE(false)
-                end
-            end
-        end))
-
-        -- فحص مستمر كل فريم لمنع التعليق نهائياً عند رفع اليد عن الزر
-        table.insert(GlobalConnections, RunService.RenderStepped:Connect(function()
-            if isHoldingE and not IsEKeyStillHeld() then
-                StopHoldingE(true)
-            end
-        end))
-
-        table.insert(GlobalConnections, UIS.WindowFocusReleased:Connect(function()
-            if isHoldingE then
-                StopHoldingE(true)
-            end
-        end))
-
-        CreateToggleButton(ContentFrame_Hattab, "سكربت الضغط السريع لزر E", function(state)
-            autoEEnabled = state
-            if not state then
-                StopHoldingE(true)
-            end
-        end)
-
-        -- [4. سكربت إخفاء شجر Homestead (ON / OFF + اختصار زر T كما هو)]
+        -- [4. سكربت إخفاء شجر Homestead (ON / OFF + اختصار زر T)]
+        local hideLeavesState = false
+        local SetHideLeavesRemote = BindHattabTool("SetHideLeaves")
         local _, SetLeavesToggleVisual = CreateToggleButton(ContentFrame_Hattab, "إخفاء شجر Homestead", function(state)
-            HideHomesteadLeaves = state
-            if state then
-                StartHideLeavesScan()
-            else
-                task.spawn(function()
-                    RestoreLeaves(false)
-                end)
-            end
+            hideLeavesState = state and true or false
+            SetHideLeavesRemote(hideLeavesState)
         end, "T")
 
         table.insert(GlobalConnections, UIS.InputBegan:Connect(function(input, gpe)
             if not gpe and input.KeyCode == Enum.KeyCode.T then
-                SetLeavesToggleVisual(not HideHomesteadLeaves, false)
+                SetLeavesToggleVisual(not hideLeavesState, false)
             end
         end))
 
-        -- [5. نظام تتبع الأبواب المفتوحة (ON / OFF - نقطة خضراء للمفتوح فقط بدون Exit)]
-        local DOOR_DOT_SIZE = 15
-        local DOOR_COLOR_OPEN = Color3.fromRGB(45, 235, 110)
-        local doorStatusEnabled = false
-        local trackedDoors = {} -- [doorModel] = { bb, conns }
-        local doorMapAddedConn = nil
-        local doorScanToken = 0
-
-        local DoorDotsFolder = Instance.new("Folder")
-        DoorDotsFolder.Name = "GhostDoorDots"
-        DoorDotsFolder.Parent = ScreenGui
-
-        local function GetDoorWorldHalfY(part)
-            local cf = part.CFrame
-            local s = part.Size
-            return (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z) * 0.5
-        end
-
-        local function GetDoorExactCenterOffset(doorModel, primaryTrigger, allTriggers)
-            local sumX, sumZ = 0, 0
-            for _, t in ipairs(allTriggers) do
-                sumX = sumX + t.Position.X
-                sumZ = sumZ + t.Position.Z
-            end
-            local centerX = sumX / #allTriggers
-            local centerZ = sumZ / #allTriggers
-
-            local minY, maxY = math.huge, -math.huge
-            for _, d in ipairs(doorModel:GetDescendants()) do
-                if d:IsA("BasePart") and d.Name == "DoorBoard" then
-                    local hy = GetDoorWorldHalfY(d)
-                    local bY = d.Position.Y - hy
-                    local tY = d.Position.Y + hy
-                    if bY < minY then minY = bY end
-                    if tY > maxY then maxY = tY end
-                end
-            end
-
-            local centerY
-            if minY < maxY then
-                centerY = (minY + maxY) * 0.5
-            else
-                centerY = primaryTrigger.Position.Y + 2.3
-            end
-
-            return Vector3.new(
-                centerX - primaryTrigger.Position.X,
-                centerY - primaryTrigger.Position.Y,
-                centerZ - primaryTrigger.Position.Z
-            )
-        end
-
-        local function ClearAllDoorDots()
-            doorScanToken = doorScanToken + 1
-            for model, data in pairs(trackedDoors) do
-                if data.conns then
-                    for _, c in ipairs(data.conns) do
-                        pcall(function() c:Disconnect() end)
-                    end
-                end
-                if data.bb then
-                    pcall(function() data.bb:Destroy() end)
-                end
-                trackedDoors[model] = nil
-            end
-            if doorMapAddedConn then
-                pcall(function() doorMapAddedConn:Disconnect() end)
-                doorMapAddedConn = nil
-            end
-        end
-
-        local function RegisterDoorModel(doorModel)
-            if not doorStatusEnabled then return end
-            if not doorModel or not doorModel:IsA("Model") or trackedDoors[doorModel] then return end
-
-            local nameLower = doorModel.Name:lower()
-            if string.find(nameLower, "exit", 1, true) then return end
-
-            local triggers = {}
-            local actionSigns = {}
-            local sampleDoorBoard = nil
-
-            for _, d in ipairs(doorModel:GetDescendants()) do
-                if d:IsA("BasePart") and d.Name == "DoorTrigger" then
-                    table.insert(triggers, d)
-                    local sign = d:FindFirstChild("ActionSign")
-                    if sign and sign:IsA("IntValue") then
-                        table.insert(actionSigns, sign)
-                    end
-                elseif d:IsA("BasePart") and d.Name == "DoorBoard" and not sampleDoorBoard then
-                    sampleDoorBoard = d
-                end
-            end
-
-            if #triggers == 0 then return end
-
-            local primaryTrigger = triggers[1]
-            local worldOffset = GetDoorExactCenterOffset(doorModel, primaryTrigger, triggers)
-
-            local bb = Instance.new("BillboardGui")
-            bb.Name = "DoorStatusDot"
-            bb.Adornee = primaryTrigger
-            bb.Size = UDim2.new(0, DOOR_DOT_SIZE + 6, 0, DOOR_DOT_SIZE + 6)
-            bb.StudsOffsetWorldSpace = worldOffset
-            bb.AlwaysOnTop = true
-            bb.LightInfluence = 0
-            bb.Enabled = false
-            bb.Parent = DoorDotsFolder
-
-            local dot = Instance.new("Frame")
-            dot.Size = UDim2.new(0, DOOR_DOT_SIZE, 0, DOOR_DOT_SIZE)
-            dot.Position = UDim2.new(0.5, 0, 0.5, 0)
-            dot.AnchorPoint = Vector2.new(0.5, 0.5)
-            dot.BackgroundColor3 = DOOR_COLOR_OPEN
-            dot.BorderSizePixel = 0
-            dot.Parent = bb
-
-            Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-
-            local dotStroke = Instance.new("UIStroke")
-            dotStroke.Color = Color3.fromRGB(0, 0, 0)
-            dotStroke.Thickness = 2
-            dotStroke.Transparency = 0.15
-            dotStroke.Parent = dot
-
-            local doorConns = {}
-
-            local function UpdateDoorState()
-                if not doorStatusEnabled or not bb or not bb.Parent then return end
-                local isOpen = false
-
-                if #actionSigns > 0 then
-                    for _, sign in ipairs(actionSigns) do
-                        if sign and sign.Parent and sign.Value == 11 then
-                            isOpen = true
-                            break
-                        end
-                    end
-                elseif sampleDoorBoard and sampleDoorBoard.Parent then
-                    isOpen = (sampleDoorBoard.CanCollide == false)
-                end
-
-                bb.Enabled = isOpen
-            end
-
-            if #actionSigns > 0 then
-                for _, sign in ipairs(actionSigns) do
-                    table.insert(doorConns, sign:GetPropertyChangedSignal("Value"):Connect(UpdateDoorState))
-                end
-            elseif sampleDoorBoard then
-                table.insert(doorConns, sampleDoorBoard:GetPropertyChangedSignal("CanCollide"):Connect(UpdateDoorState))
-            end
-
-            table.insert(doorConns, doorModel.AncestryChanged:Connect(function(_, parent)
-                if not parent then
-                    local entry = trackedDoors[doorModel]
-                    if entry then
-                        for _, c in ipairs(entry.conns) do
-                            pcall(function() c:Disconnect() end)
-                        end
-                        if entry.bb then pcall(function() entry.bb:Destroy() end) end
-                        trackedDoors[doorModel] = nil
-                    end
-                end
-            end))
-
-            trackedDoors[doorModel] = {
-                bb = bb,
-                conns = doorConns
-            }
-
-            UpdateDoorState()
-        end
-
-        local function ScanActiveMapDoors()
-            ClearAllDoorDots()
-            if not doorStatusEnabled then return end
-
-            doorScanToken = doorScanToken + 1
-            local myToken = doorScanToken
-            local root = GetActiveMapRoot()
-
-            task.spawn(function()
-                local descendants = root:GetDescendants()
-                for i = 1, #descendants do
-                    if not doorStatusEnabled or doorScanToken ~= myToken then return end
-                    local obj = descendants[i]
-                    if obj:IsA("BasePart") and obj.Name == "DoorTrigger" and obj.Parent and obj.Parent:IsA("Model") then
-                        pcall(RegisterDoorModel, obj.Parent)
-                    end
-                    if i % 300 == 0 then
-                        task.wait()
-                    end
-                end
-            end)
-
-            doorMapAddedConn = root.DescendantAdded:Connect(function(obj)
-                if not doorStatusEnabled then return end
-                if obj:IsA("BasePart") and obj.Name == "DoorTrigger" then
-                    task.delay(0.15, function()
-                        if doorStatusEnabled and obj and obj.Parent and obj.Parent:IsA("Model") then
-                            pcall(RegisterDoorModel, obj.Parent)
-                        end
-                    end)
-                end
-            end)
-        end
-
-        local doorCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
-        if doorCurrentMapObj and doorCurrentMapObj:IsA("ObjectValue") then
-            table.insert(GlobalConnections, doorCurrentMapObj.Changed:Connect(function()
-                if doorStatusEnabled then
-                    task.delay(0.6, function()
-                        if doorStatusEnabled then
-                            ScanActiveMapDoors()
-                        end
-                    end)
-                else
-                    ClearAllDoorDots()
-                end
-            end))
-        end
-
-        CreateToggleButton(ContentFrame_Hattab, "نقطة الأبواب المفتوحة (FTF)", function(state)
-            doorStatusEnabled = state
-            if state then
-                ScanActiveMapDoors()
-            else
-                ClearAllDoorDots()
-            end
-        end)
+        -- [5. نقطة الأبواب المفتوحة (FTF)]
+        CreateToggleButton(ContentFrame_Hattab, "نقطة الأبواب المفتوحة (FTF)", BindHattabTool("SetOpenDoorsDot"))
 
         -- =========================================================
         -- [6. نظام حركات Homestead المحفوظة (7 حركات مرقمة 1-7 | دبل جامب حقيقي | كاميرا ناعمة + زر اختفاء/ظهور) ]
@@ -4113,6 +3410,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-8.03, 11.70, 105.15), -174.0, Vector3.new(0.0, 0.0, -0.0), "R", Vector3.new(0.06, -0.82, 0.58)},
@@ -4159,6 +3457,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-47.91, 11.70, 105.19), 179.4, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(-0.00, -0.90, 0.43)},
@@ -4213,7 +3512,7 @@ local success, err = pcall(function()
             		refStandPos = Vector3.new(-39.98, 5.70, 120.59),
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
-            		useRealDoubleJump = false,
+            		useRealDoubleJump = true,
             		allowXCancel = true,
             		matchPart = MatchAnchorFloor9,
             		frames = {
@@ -4276,7 +3575,7 @@ local success, err = pcall(function()
             		refStandPos = Vector3.new(12.73, 9.20, 114.29),
             		standRadiusXZ = 1.75,
             		stopVelocityAtEnd = true,
-            		useRealDoubleJump = false,
+            		useRealDoubleJump = true,
             		allowXCancel = false,
             		matchPart = MatchAnchorBlock3,
             		frames = {
@@ -4324,6 +3623,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-48.07, 11.70, 173.31), 2.1, Vector3.new(0.0, 0.0, 0.0), "R", Vector3.new(-0.02, -0.76, -0.64)},
@@ -4371,6 +3671,7 @@ local success, err = pcall(function()
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
             		allowXCancel = false,
+            		allowXCancelAsSurvivor = true,
             		matchPart = MatchAnchorPart4,
             		frames = {
             			{0.000, Vector3.new(-9.06, 11.70, 173.55), -1.0, Vector3.new(-0.0, 0.0, 0.0), "R", Vector3.new(0.01, -0.80, -0.60)},
@@ -4415,7 +3716,8 @@ local success, err = pcall(function()
             		standRadiusXZ = 1.85,
             		stopVelocityAtEnd = true,
             		useRealDoubleJump = true,
-            		allowXCancel = false,
+            		beastOnly = true,
+            		allowXCancel = true,
             		syncCamera = true,
             		matchPart = MatchAnchorWedge8,
             		frames = {
@@ -4672,12 +3974,35 @@ local success, err = pcall(function()
                 return false
             end
 
-            local function IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth)
+            local function IsLocalPlayerBeast()
+                local char = Player.Character
+                local stats = Player:FindFirstChild("TempPlayerStatsModule") or (char and char:FindFirstChild("TempPlayerStatsModule"))
+                if stats then
+                    local isBeastVal = stats:FindFirstChild("IsBeast")
+                    if isBeastVal and isBeastVal:IsA("BoolValue") then
+                        return isBeastVal.Value == true
+                    end
+                end
+                if Player:GetAttribute("IsBeast") == true then return true end
+                if char then
+                    if char:GetAttribute("IsBeast") == true then return true end
+                    if char:FindFirstChild("BeastPowers") or char:FindFirstChild("Hammer") then
+                        return true
+                    end
+                end
+                local bp = Player:FindFirstChild("Backpack")
+                if bp and (bp:FindFirstChild("Hammer") or bp:FindFirstChild("BeastPowers")) then
+                    return true
+                end
+                return false
+            end
+
+            local function IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, isBeastPlayer)
                 if not char or not char.Parent or not hrp or not hrp.Parent or not hum or not hum.Parent then return true end
                 if hrp.Anchored then return true end
                 if hum.Health <= 0 or (startHealth and hum.Health < startHealth - 0.5) then return true end
                 if hum.PlatformStand or hum.Sit then return true end
-                if startWalkSpeed and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then return true end
+                if not isBeastPlayer and startWalkSpeed and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then return true end
 
                 local st = hum:GetState()
                 if st == Enum.HumanoidStateType.Ragdoll
@@ -4819,43 +4144,56 @@ local success, err = pcall(function()
                                 end
                             else
                                 local px, py, pz = hrp.Position.X, hrp.Position.Y, hrp.Position.Z
+                                local playerIsBeast = IsLocalPlayerBeast()
                                 local newStandSpot = nil
 
                                 for _, spot in ipairs(activeMotionSpots) do
-                                    local sp = spot.standPos
-                                    local dx = px - sp.X
-                                    local dz = pz - sp.Z
-                                    local distSq = dx * dx + dz * dz
-                                    local dy = py - sp.Y
-
-                                    local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
-                                    local shouldShow = inShowRange and (not hideMotionCircles)
-                                    SetSpotRendered(spot, shouldShow)
-
-                                    local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
-                                    if standing ~= spot.isOnSpot then
-                                        spot.isOnSpot = standing
-                                        local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
-                                        spot.discPart.Color = col
-                                        spot.dot.BackgroundColor3 = col
-                                        if standing then
-                                            if spot.motion.requireHoldToStart then
-                                                spot.dot.Size = UDim2.new(0, 68, 0, 26)
-                                                spot.label.Text = spot.numStr .. " | هولد X"
-                                            else
-                                                spot.dot.Size = UDim2.new(0, 48, 0, 26)
-                                                spot.label.Text = spot.numStr .. " | X"
-                                            end
-                                            spot.label.TextColor3 = Color3.fromRGB(10, 15, 25)
-                                        else
+                                    if spot.motion.beastOnly and not playerIsBeast then
+                                        SetSpotRendered(spot, false)
+                                        if spot.isOnSpot then
+                                            spot.isOnSpot = false
+                                            spot.discPart.Color = MOTION_COLOR_RED
+                                            spot.dot.BackgroundColor3 = MOTION_COLOR_RED
                                             spot.dot.Size = UDim2.new(0, 26, 0, 26)
                                             spot.label.Text = spot.numStr
                                             spot.label.TextColor3 = Color3.fromRGB(255, 255, 255)
                                         end
-                                    end
+                                    else
+                                        local sp = spot.standPos
+                                        local dx = px - sp.X
+                                        local dz = pz - sp.Z
+                                        local distSq = dx * dx + dz * dz
+                                        local dy = py - sp.Y
 
-                                    if standing then
-                                        newStandSpot = spot
+                                        local inShowRange = (distSq <= MOTION_SHOW_DIST_SQ) and (dy >= -4.5 and dy <= 8.0)
+                                        local shouldShow = inShowRange and (not hideMotionCircles)
+                                        SetSpotRendered(spot, shouldShow)
+
+                                        local standing = (distSq <= spot.standRadSq) and (dy >= 1.5 and dy <= 5.0)
+                                        if standing ~= spot.isOnSpot then
+                                            spot.isOnSpot = standing
+                                            local col = standing and MOTION_COLOR_GREEN or MOTION_COLOR_RED
+                                            spot.discPart.Color = col
+                                            spot.dot.BackgroundColor3 = col
+                                            if standing then
+                                                if spot.motion.requireHoldToStart then
+                                                    spot.dot.Size = UDim2.new(0, 68, 0, 26)
+                                                    spot.label.Text = spot.numStr .. " | هولد X"
+                                                else
+                                                    spot.dot.Size = UDim2.new(0, 48, 0, 26)
+                                                    spot.label.Text = spot.numStr .. " | X"
+                                                end
+                                                spot.label.TextColor3 = Color3.fromRGB(10, 15, 25)
+                                            else
+                                                spot.dot.Size = UDim2.new(0, 26, 0, 26)
+                                                spot.label.Text = spot.numStr
+                                                spot.label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                                            end
+                                        end
+
+                                        if standing then
+                                            newStandSpot = spot
+                                        end
                                     end
                                 end
 
@@ -5038,6 +4376,8 @@ local success, err = pcall(function()
             -- ==========================================
             local function PlayHomesteadMotion(spot)
                 if not homesteadMotionsEnabled or isMotionReplaying or not spot then return end
+                local startedAsBeast = IsLocalPlayerBeast()
+                if spot.motion.beastOnly and not startedAsBeast then return end
 
                 local char = Player.Character
                 local hrp, hum = GetCachedMotionRig()
@@ -5048,7 +4388,7 @@ local success, err = pcall(function()
                 local startWalkSpeed = hum.WalkSpeed
                 local startStatsHealth = ReadFTFNum(stats, "Health")
 
-                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                     SetStatus("مرفوض: أنت مضروب أو في وضع سقوط!", offColor)
                     return
                 end
@@ -5086,7 +4426,7 @@ local success, err = pcall(function()
                     end
                 end))
                 table.insert(activeReplayInterruptConns, hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-                    if startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then
+                    if not startedAsBeast and startWalkSpeed >= 12 and hum.WalkSpeed > 0 and hum.WalkSpeed < 10 then
                         TriggerInterrupt("توقفت: سقوط/زحف (ضربة البيست)!", offColor)
                     end
                 end))
@@ -5188,7 +4528,7 @@ local success, err = pcall(function()
                             local dt = math.clamp(now - lastTickClock, 0.001, 0.1)
                             lastTickClock = now
 
-                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                 TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                 return
                             end
@@ -5325,7 +4665,7 @@ local success, err = pcall(function()
                                             if not (homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken) then
                                                 return
                                             end
-                                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                            if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                                 TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                                 return
                                             end
@@ -5343,7 +4683,7 @@ local success, err = pcall(function()
                                             end)
 
                                             while homesteadMotionsEnabled and isMotionReplaying and motionReplayToken == myToken and (os.clock() - djStart) < 0.16 do
-                                                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth) then
+                                                if IsHitByBeastOrRagdolled(char, hrp, hum, startHealth, startWalkSpeed, stats, startStatsHealth, startedAsBeast) then
                                                     ReleaseVirtualSpace()
                                                     TriggerInterrupt("توقفت: ضربة البيست!", offColor)
                                                     return
@@ -5546,8 +4886,11 @@ local success, err = pcall(function()
                                 isHoldingLoopX = true
                             end
                         elseif curM and curM.allowXCancel == false then
-                            -- الحركات المقفولة ضد الإلغاء بـ X (3-7، 10، 11، 12)
-                            return
+                            if curM.allowXCancelAsSurvivor and not IsLocalPlayerBeast() then
+                                CancelMotionReplay(false)
+                            else
+                                return
+                            end
                         else
                             CancelMotionReplay(false)
                         end
@@ -5792,13 +5135,12 @@ local success, err = pcall(function()
         MakeDraggable(TopBar, MainFrame)
         
         _G.GhostMiniHubCleanup = function()
-            instantZoomEnabled = false
-            autoHammerEnabled = false
-            autoEEnabled = false
-            doorStatusEnabled = false
-            StopHoldingHammer()
-            StopHoldingE(true)
-            ClearAllDoorDots()
+            hubAlive = false
+            _G.GhostHubMainFrame = nil
+
+            for _, cleanupFn in ipairs(RemoteModuleCleanups) do
+                if cleanupFn then pcall(cleanupFn) end
+            end
             if CleanupHomesteadMotions then pcall(CleanupHomesteadMotions) end
 
             for _, conn in ipairs(GlobalConnections) do
@@ -5807,7 +5149,6 @@ local success, err = pcall(function()
             if CoreGui:FindFirstChild("GhostMiniHub") then
                 CoreGui.GhostMiniHub:Destroy()
             end
-            RestoreLeaves(true)
             _G.GhostMiniHubCleanup = nil
         end
 
