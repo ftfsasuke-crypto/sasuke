@@ -3,7 +3,7 @@
 -- Includes: VIP Rejoin Bypass, Bulletproof ESP, Anti-Duplicate, Perfect Mouse Unlock
 -- Features: Middle Click Toggle, Revertible FPS Boost, Flawless High-Tree Leaves Hider (Geometry Floating Filter)
 -- Integrated Tools: Instant Zoom, Auto Hammer (FTF), Auto E Key (Fixed), Homestead Leaves Hider [T], Open Doors Dot (FTF), Homestead 7 Motions [X] (1-7)
--- VERSION: V19 (MODERN PRO UI + HOMESTEAD 7 MOTIONS [X])
+-- VERSION: V19.1 (MODERN PRO UI + HOMESTEAD 7 MOTIONS [X] | CONSENSUS MAP-SHIFT ANCHOR FIX)
 -- ==========================================
 
 local success, err = pcall(function()
@@ -71,8 +71,22 @@ local success, err = pcall(function()
 
         local function GetActiveMapRoot()
             local currentMapVal = ReplicatedStorage:FindFirstChild("CurrentMap")
-            if currentMapVal and currentMapVal:IsA("ObjectValue") and currentMapVal.Value and currentMapVal.Value:IsDescendantOf(workspace) then
-                return currentMapVal.Value
+            if currentMapVal then
+                if currentMapVal:IsA("ObjectValue") and currentMapVal.Value and currentMapVal.Value:IsDescendantOf(workspace) then
+                    return currentMapVal.Value
+                elseif currentMapVal:IsA("StringValue") and currentMapVal.Value ~= "" then
+                    local target = currentMapVal.Value:lower()
+                    for _, child in ipairs(workspace:GetChildren()) do
+                        if (child:IsA("Model") or child:IsA("Folder")) and child.Name:lower() == target then
+                            return child
+                        end
+                    end
+                end
+            end
+            for _, child in ipairs(workspace:GetChildren()) do
+                if (child:IsA("Model") or child:IsA("Folder")) and string.find(child.Name:lower(), "homestead", 1, true) then
+                    return child
+                end
             end
             return workspace
         end
@@ -4210,23 +4224,115 @@ local success, err = pcall(function()
                 end)
             end
 
-            local function FindAllAnchorsFast(root)
-                local found = {}
-                local missingCount = #HOMESTEAD_MOTIONS
+            local function IsPartInLobby(inst)
+                local cur = inst
+                local depth = 0
+                while cur and cur ~= workspace and depth < 20 do
+                    depth = depth + 1
+                    local ok, nm = pcall(function() return cur.Name end)
+                    if ok and type(nm) == "string" and string.find(nm:lower(), "lobby", 1, true) then
+                        return true
+                    end
+                    cur = cur.Parent
+                end
+                return false
+            end
 
+            -- 11 معلم فريد في ماب Homestead لحساب إزاحة الماب الحقيقية بالإجماع (Consensus)
+            -- تمنع تكدس النقاط 1/2/5/6 فوق بعض أو انتقال/اختفاء أي مربع بعد تحديثات اللعبة
+            local HOMESTEAD_CONSENSUS_LANDMARKS = {
+                {
+                    id = 1, weight = 2, refPos = Vector3.new(-58.14, 7.70, 127.01),
+                    match = function(d)
+                        if d.Material ~= Enum.Material.Fabric then return false end
+                        local s, c = d.Size, d.Color
+                        return math.abs(s.X - 1.0) <= 0.35 and math.abs(s.Y - 5.0) <= 0.6 and math.abs(s.Z - 10.0) <= 0.8
+                            and (c.B > c.R * 1.3 and c.B > 0.35)
+                    end
+                },
+                {
+                    id = 2, weight = 2, refPos = Vector3.new(4.40, 30.66, 147.74),
+                    match = function(d)
+                        if not (d:IsA("WedgePart") or d.Name == "Wedge") then return false end
+                        local s = d.Size
+                        return math.abs(s.X - 1.0) <= 0.5 and math.abs(s.Y - 23.0) <= 1.5 and math.abs(s.Z - 17.0) <= 1.5
+                    end
+                },
+                { id = 3, weight = 2, refPos = Vector3.new(-19.88, 30.69, 112.00), match = MatchAnchorWedge8 },
+                { id = 4, weight = 1, refPos = Vector3.new(-39.61, 5.20, 121.71), match = MatchAnchorFloor9 },
+                {
+                    id = 5, weight = 2, refPos = Vector3.new(-125.10, 27.70, 168.50),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 66.0) <= 1.5 and math.abs(s.Y - 12.0) <= 1.0 and math.abs(s.Z - 1.0) <= 0.5
+                    end
+                },
+                {
+                    id = 6, weight = 2, refPos = Vector3.new(-33.85, 23.15, 69.63),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 0.20) <= 0.25 and math.abs(s.Y - 1.50) <= 0.45 and math.abs(s.Z - 27.63) <= 1.2
+                    end
+                },
+                {
+                    id = 7, weight = 2, refPos = Vector3.new(12.11, 14.70, 72.43),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 44.0) <= 1.5 and math.abs(s.Y - 3.0) <= 0.5 and math.abs(s.Z - 3.0) <= 0.5
+                    end
+                },
+                {
+                    id = 8, weight = 2, refPos = Vector3.new(-51.60, 4.70, 139.50),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 33.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 68.0) <= 2.0
+                    end
+                },
+                {
+                    id = 9, weight = 1, refPos = Vector3.new(-42.90, 5.20, 119.67),
+                    match = function(d)
+                        if d.Name ~= "Floor" then return false end
+                        local s = d.Size
+                        return math.abs(s.X - 10.5) <= 0.6 and math.abs(s.Y - 1.0) <= 0.4 and math.abs(s.Z - 2.0) <= 0.5
+                    end
+                },
+                {
+                    id = 10, weight = 2, refPos = Vector3.new(-28.10, 30.33, 111.92),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 17.68) <= 1.0 and math.abs(s.Y - 17.68) <= 1.0 and math.abs(s.Z - 48.0) <= 1.5
+                    end
+                },
+                {
+                    id = 11, weight = 2, refPos = Vector3.new(-28.10, 30.33, 167.08),
+                    match = function(d)
+                        local s = d.Size
+                        return math.abs(s.X - 48.0) <= 1.5 and math.abs(s.Y - 1.0) <= 0.5 and math.abs(s.Z - 24.0) <= 1.5
+                    end
+                },
+            }
+
+            local ANCHOR_LOCAL_MAX_DIST = 4.5
+            local CONSENSUS_CLUSTER_RADIUS = 2.5
+
+            local function FindAllAnchorsFast(root, isHomesteadName)
+                local found = {}
                 local boxParams = OverlapParams.new()
                 boxParams.FilterType = Enum.RaycastFilterType.Include
                 boxParams.FilterDescendantsInstances = {root}
 
-                for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                -- 1) فحص سريع حول الإحداثيات الأصلية للمعالم الفريدة (لو الماب متحركش)
+                local quickSum = Vector3.zero
+                local quickCount = 0
+                for _, lm in ipairs(HOMESTEAD_CONSENSUS_LANDMARKS) do
                     local ok, parts = pcall(function()
-                        return workspace:GetPartBoundsInBox(CFrame.new(motion.refAnchorPos), Vector3.new(6, 6, 6), boxParams)
+                        return workspace:GetPartBoundsInBox(CFrame.new(lm.refPos), Vector3.new(6, 6, 6), boxParams)
                     end)
                     if ok and parts then
-                        local bestPart, bestDist = nil, math.huge
+                        local bestPart, bestDist = nil, 2.5
                         for _, d in ipairs(parts) do
-                            if d:IsA("BasePart") and not d:IsA("Terrain") and motion.matchPart(d) then
-                                local dist = (d.Position - motion.refAnchorPos).Magnitude
+                            if d:IsA("BasePart") and not d:IsA("Terrain") and not IsPartInLobby(d) and lm.match(d) then
+                                local dist = (d.Position - lm.refPos).Magnitude
                                 if dist < bestDist then
                                     bestDist = dist
                                     bestPart = d
@@ -4234,36 +4340,169 @@ local success, err = pcall(function()
                             end
                         end
                         if bestPart then
-                            found[i] = bestPart
-                            missingCount = missingCount - 1
+                            quickSum = quickSum + (bestPart.Position - lm.refPos)
+                            quickCount = quickCount + 1
                         end
                     end
                 end
 
-                if missingCount > 0 then
-                    local bestDists = {}
+                local globalMapDelta = Vector3.zero
+                local consensusDistinct = 0
+                local scannedParts = nil
+
+                if quickCount >= 3 then
+                    globalMapDelta = quickSum / quickCount
+                    consensusDistinct = quickCount
+                else
+                    -- 2) مسح واحد لكل قطع الماب وحساب إزاحة الماب بالإجماع بين المعالم الفريدة
+                    scannedParts = {}
+                    local voterCandidates = {}
+                    for _, lm in ipairs(HOMESTEAD_CONSENSUS_LANDMARKS) do
+                        voterCandidates[lm.id] = {}
+                    end
+
                     local descendants = root:GetDescendants()
                     for idx = 1, #descendants do
                         local d = descendants[idx]
-                        if d:IsA("BasePart") and not d:IsA("Terrain") then
-                            for i, motion in ipairs(HOMESTEAD_MOTIONS) do
-                                if not found[i] and motion.matchPart(d) then
-                                    local dist = (d.Position - motion.refAnchorPos).Magnitude
-                                    if not bestDists[i] or dist < bestDists[i] then
-                                        bestDists[i] = dist
-                                        found[i] = d
-                                    end
+                        if d:IsA("BasePart") and not d:IsA("Terrain") and not IsPartInLobby(d) then
+                            table.insert(scannedParts, d)
+                            for _, lm in ipairs(HOMESTEAD_CONSENSUS_LANDMARKS) do
+                                local list = voterCandidates[lm.id]
+                                if #list < 16 and lm.match(d) then
+                                    table.insert(list, d.Position - lm.refPos)
                                 end
                             end
                         end
                         if idx % 400 == 0 then
                             RunService.Heartbeat:Wait()
-                            if not homesteadMotionsEnabled then return nil end
+                            if not homesteadMotionsEnabled then return nil, Vector3.zero, 0, false end
+                        end
+                    end
+
+                    local allVotes = {}
+                    for _, lm in ipairs(HOMESTEAD_CONSENSUS_LANDMARKS) do
+                        local deltas = voterCandidates[lm.id]
+                        for _, deltaVec in ipairs(deltas) do
+                            table.insert(allVotes, { delta = deltaVec, id = lm.id, weight = lm.weight })
+                        end
+                    end
+
+                    local bestWeight = 0
+                    local bestDistinct = 0
+                    local bestAvgDelta = Vector3.zero
+                    local bestOriginDist = math.huge
+
+                    for a = 1, #allVotes do
+                        local seed = allVotes[a].delta
+                        local usedIds = {}
+                        local clusterWeight = 0
+                        local clusterDistinct = 0
+                        local clusterSum = Vector3.zero
+                        local clusterCount = 0
+
+                        for b = 1, #allVotes do
+                            local cand = allVotes[b]
+                            if not usedIds[cand.id] and (cand.delta - seed).Magnitude <= CONSENSUS_CLUSTER_RADIUS then
+                                usedIds[cand.id] = true
+                                clusterWeight = clusterWeight + cand.weight
+                                clusterDistinct = clusterDistinct + 1
+                                clusterSum = clusterSum + cand.delta
+                                clusterCount = clusterCount + 1
+                            end
+                        end
+
+                        if clusterCount > 0 then
+                            local avgDelta = clusterSum / clusterCount
+                            local originDist = avgDelta.Magnitude
+                            if clusterWeight > bestWeight
+                                or (clusterWeight == bestWeight and clusterDistinct > bestDistinct)
+                                or (clusterWeight == bestWeight and clusterDistinct == bestDistinct and originDist < bestOriginDist) then
+                                bestWeight = clusterWeight
+                                bestDistinct = clusterDistinct
+                                bestAvgDelta = avgDelta
+                                bestOriginDist = originDist
+                            end
+                        end
+                    end
+
+                    if bestDistinct >= 1 then
+                        globalMapDelta = bestAvgDelta
+                        consensusDistinct = bestDistinct
+                    end
+                end
+
+                local inHomestead = isHomesteadName or (consensusDistinct >= 2)
+                if not inHomestead then
+                    return nil, Vector3.zero, 0, false
+                end
+
+                -- 3) مطابقة كل حركة في نطاق ضيق (<= 4.5 ستادز) حول موقعها المتوقع فقط
+                local missingIndices = {}
+                for i, motion in ipairs(HOMESTEAD_MOTIONS) do
+                    local expectedPos = motion.refAnchorPos + globalMapDelta
+                    local ok, parts = pcall(function()
+                        return workspace:GetPartBoundsInBox(CFrame.new(expectedPos), Vector3.new(9, 9, 9), boxParams)
+                    end)
+                    local bestPart, bestDist = nil, ANCHOR_LOCAL_MAX_DIST
+                    if ok and parts then
+                        for _, d in ipairs(parts) do
+                            if d:IsA("BasePart") and not d:IsA("Terrain") and not IsPartInLobby(d) and motion.matchPart(d) then
+                                local dist = (d.Position - expectedPos).Magnitude
+                                if dist <= bestDist then
+                                    bestDist = dist
+                                    bestPart = d
+                                end
+                            end
+                        end
+                    end
+                    if bestPart then
+                        found[i] = bestPart
+                    else
+                        table.insert(missingIndices, i)
+                    end
+                end
+
+                -- 4) بحث احتياطي محلي (<= 4.5 ستادز فقط) للقطع اللي CanQuery عليها مقفول
+                -- بدون أبداً سحب أي نقطة لقطعة بعيدة في مكان تاني من الماب!
+                if #missingIndices > 0 then
+                    if not scannedParts then
+                        scannedParts = {}
+                        local descendants = root:GetDescendants()
+                        for idx = 1, #descendants do
+                            local d = descendants[idx]
+                            if d:IsA("BasePart") and not d:IsA("Terrain") and not IsPartInLobby(d) then
+                                table.insert(scannedParts, d)
+                            end
+                            if idx % 400 == 0 then
+                                RunService.Heartbeat:Wait()
+                                if not homesteadMotionsEnabled then return nil, Vector3.zero, 0, false end
+                            end
+                        end
+                    end
+
+                    local bestDists = {}
+                    for idx = 1, #scannedParts do
+                        local d = scannedParts[idx]
+                        local dPos = d.Position
+                        for _, i in ipairs(missingIndices) do
+                            local motion = HOMESTEAD_MOTIONS[i]
+                            local expectedPos = motion.refAnchorPos + globalMapDelta
+                            local dist = (dPos - expectedPos).Magnitude
+                            if dist <= ANCHOR_LOCAL_MAX_DIST and motion.matchPart(d) then
+                                if not bestDists[i] or dist < bestDists[i] then
+                                    bestDists[i] = dist
+                                    found[i] = d
+                                end
+                            end
+                        end
+                        if idx % 500 == 0 then
+                            RunService.Heartbeat:Wait()
+                            if not homesteadMotionsEnabled then return nil, Vector3.zero, 0, false end
                         end
                     end
                 end
 
-                return found
+                return found, globalMapDelta, consensusDistinct, true
             end
 
             local function CreateAllMotionSpots()
@@ -4276,16 +4515,21 @@ local success, err = pcall(function()
                 task.spawn(function()
                     local root = GetActiveMapRoot()
                     local isHomesteadName = string.find(root.Name:lower(), "homestead", 1, true) ~= nil
-                    local anchors = FindAllAnchorsFast(root)
+                    local anchors, globalMapDelta, consensusDistinct, inHomestead = FindAllAnchorsFast(root, isHomesteadName)
 
-                    if not anchors or not homesteadMotionsEnabled or motionScanToken ~= myScanToken then
+                    if not inHomestead or not anchors or not homesteadMotionsEnabled or motionScanToken ~= myScanToken then
+                        SetStatus("في انتظار ماب Homestead...", goldColor)
                         return
                     end
 
+                    local exactAnchorCount = 0
                     for i, motion in ipairs(HOMESTEAD_MOTIONS) do
                         local anchorPart = anchors[i]
-                        if anchorPart or isHomesteadName then
-                            local anchorPos = anchorPart and anchorPart.Position or motion.refAnchorPos
+                        if anchorPart then
+                            exactAnchorCount = exactAnchorCount + 1
+                        end
+                        do
+                            local anchorPos = anchorPart and anchorPart.Position or (motion.refAnchorPos + globalMapDelta)
                             local mapDelta = anchorPos - motion.refAnchorPos
                             local standOffset = motion.refStandPos - motion.refAnchorPos
                             local standPos = anchorPos + standOffset
@@ -4358,6 +4602,7 @@ local success, err = pcall(function()
                     end
 
                     if #activeMotionSpots > 0 and homesteadMotionsEnabled and motionScanToken == myScanToken then
+                        print(string.format("[HattabHub V19.1] Homestead Motions: %d/%d spots | Exact=%d | Consensus=%d | MapDelta=(%.2f, %.2f, %.2f)", #activeMotionSpots, #HOMESTEAD_MOTIONS, exactAnchorCount, consensusDistinct, globalMapDelta.X, globalMapDelta.Y, globalMapDelta.Z))
                         SetStatus("جاهز | " .. tostring(#activeMotionSpots) .. " نقاط نشطة في الماب", onColor)
                         StartMotionMonitor()
                     else
@@ -4940,7 +5185,7 @@ local success, err = pcall(function()
             end))
 
             local motionCurrentMapObj = ReplicatedStorage:FindFirstChild("CurrentMap")
-            if motionCurrentMapObj and motionCurrentMapObj:IsA("ObjectValue") then
+            if motionCurrentMapObj and (motionCurrentMapObj:IsA("ObjectValue") or motionCurrentMapObj:IsA("StringValue")) then
                 table.insert(GlobalConnections, motionCurrentMapObj.Changed:Connect(function()
                     CancelMotionReplay(false)
                     ClearAllMotionSpots()
@@ -5169,5 +5414,5 @@ end)
 if not success then
     warn("Ghost Hub Error: " .. tostring(err))
 else
-    print("Ghost Hub V19 Loaded Successfully (Hattab Hub + 7 Homestead Motions)!")
+    print("Ghost Hub V19.1 Loaded Successfully (Hattab Hub + 7 Homestead Motions | Consensus Anchor Fix)!")
 end
